@@ -366,6 +366,7 @@ def create_app(config_name=None):
         # (blueprint name, module, attribute, register_blueprint kwargs, route modules)
         ('auth', 'auth.routes', 'auth_bp', {'url_prefix': '/auth'}, ('auth.set_password',)),
         ('admin', 'admin.routes', 'admin_bp', None, ()),
+        ('site_admin', 'client_sites.org_routes', 'bp', None, ()),             # client-site administrators
         ('ghe', 'ghe.routes', 'ghe_bp', None, ()),
         ('public_ghe', 'ghe.public_routes', 'public_ghe_bp', None, ()),       # public GHE pages (no sign-in)
         ('coi', 'coi.routes', 'coi_bp', None, ()),

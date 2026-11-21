@@ -498,3 +498,19 @@ def _level_feature(key, module):
 _level_feature('prudential.manage', 'prudential')
 _level_feature('cyber.resilience.manage', 'cyber')
 _level_feature('consumer.manage', 'consumer_protection')
+
+
+# Client-site administrators: users bound to a client site manage the accounts of their own site only
+# (client_sites/org_routes.py enforces the site scope and the "only what you have" rule).
+register_module(Module(
+    'site_admin', 'My organisation users', 'مستخدمو مؤسستي', 'admin', 'bi-people', blueprints=('site_admin',),
+    default='site.users', landing='site_admin.users', order=95,
+    desc_en='Create the accounts of your organisation and choose their tools.',
+    desc_ar='أنشئ حسابات مؤسستك واختر الأدوات المتاحة لكل حساب.',
+    features=[
+        F('site.users', 'Manage my organisation users', 'إدارة مستخدمي مؤسستي', ['site_admin.*'],
+          legacy=('role', ('superadmin',)), perms=[], kind='admin', sensitive=True,
+          hint_en='For a user of a client site only: they create and manage accounts of their own site, '
+                  'giving only tools they have themselves.',
+          hint_ar='لمستخدم موقع عميل فقط: ينشئ ويدير حسابات موقعه، ويمنح فقط الأدوات المتاحة له.'),
+    ]))

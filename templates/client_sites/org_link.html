@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Password link', 'رابط كلمة المرور') }} - {{ company_name }}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 760px">
+  <h1 class="h4 mb-3"><i class="bi bi-key me-2"></i>{{ t('One-time password link', 'رابط كلمة المرور (مرة واحدة)') }}</h1>
+  <p>{{ t('Send this link to', 'أرسل هذا الرابط إلى') }} <code>{{ email }}</code>. {{ t('It works once and expires in', 'يعمل مرة واحدة وتنتهي صلاحيته خلال') }} {{ hours }} {{ t('hours', 'ساعة') }}. {{ t('The person opens it and chooses their own password.', 'يفتحه الشخص ويختار كلمة المرور بنفسه.') }}</p>
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <label class="form-label small fw-bold" for="cx_link">{{ t('Link', 'الرابط') }}</label>
+    <input class="form-control font-monospace" id="cx_link" readonly value="{{ link }}">
+  </div></div>
+  <p class="small text-muted">{{ t('This link is shown only now. If it is lost, issue a new one from the users page.', 'يظهر هذا الرابط الآن فقط. إذا فُقد، أصدر رابطاً جديداً من صفحة المستخدمين.') }}</p>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('site_admin.users') }}">{{ t('Back to users', 'العودة إلى المستخدمين') }}</a>
+</div>
+{% endblock %}
