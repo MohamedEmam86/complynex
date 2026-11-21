@@ -37,6 +37,21 @@
       </table>
     </div>
   </div>
+  {% if instances %}
+  <h2 class="h5 mt-4"><i class="bi bi-hdd-stack me-2"></i>{{ cxt('Separate instances', 'النسخ المنفصلة') }}</h2>
+  <div class="card shadow-sm mb-3"><div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>{{ cxt('Instance', 'النسخة') }}</th><th>{{ _('Address') }}</th><th class="text-end">{{ _('Users') }}</th><th>{{ _('Status') }}</th><th></th></tr></thead>
+      <tbody>
+      {% for i in instances %}
+        <tr><td>{{ i.name }}</td><td>{% if i.host %}<code>{{ i.host }}</code>{% endif %}</td><td class="text-end">{{ i.users_n }}</td>
+          <td>{% if i.health == '200' %}<span class="badge text-bg-success">{{ _('Active') }}</span>{% elif i.health %}<span class="badge text-bg-danger">{{ i.health }}</span>{% endif %}</td>
+          <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.instances') }}#inst-{{ i.name }}">{{ _('Users') }} / {{ cxt('Modules', 'الموديولات') }}</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {% endif %}
   <div class="small text-muted">{{ _('Main addresses of the platform (they behave as before):') }} {% for h in main_hosts %}<code>{{ h }}</code>{{ ' · ' if not loop.last }}{% endfor %}.
     {{ _('Any other address that is not an active client site gets "not found".') }} {{ _('Each new address also needs a DNS record and a TLS certificate on the server (done by the platform owner).') }}</div>
 </div>

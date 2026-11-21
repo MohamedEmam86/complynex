@@ -78,6 +78,31 @@ def wanted(name, config_dir=None):
         return []
 
 
+SUMMARY_DIR = '/etc/complynex/instances.d'
+
+
+def summary(name, summary_dir=None):
+    """What the root summary job (scripts/instance/summary.sh) last saw: health and users. {} when not yet run."""
+    if not NAME_RE.match(name or ''):
+        return {}
+    try:
+        with open(os.path.join(summary_dir or SUMMARY_DIR, name + '.summary.json'), encoding='utf-8') as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def overview():
+    """[{name, host, port, health, users_n, updated}] for the client-sites page."""
+    out = []
+    for i in list_instances():
+        sm = summary(i['name'])
+        users = sm.get('users') or []
+        out.append(dict(i, health=sm.get('health', ''), users_n=len(users), updated=sm.get('updated', '')))
+    return out
+
+
 def options(lang='en'):
     """Modules (and their tools) a secondary instance of the profile can offer."""
     from utils.instance_profile import ALWAYS_ON, CORE_FEATURES, PROFILES
@@ -119,6 +144,12 @@ def write_wanted(name, disabled, config_dir=None):
     os.replace(tmp, os.path.join(d, name + '.json'))
 
 
+@admin_bp.app_context_processor
+def _cx_instance_ctx():
+    from utils.instance_profile import is_full
+    return {'cx_full_instance': is_full()}
+
+
 def _instance_or_404(name):
     for i in list_instances():
         if i['name'] == name:
@@ -134,7 +165,9 @@ def instances():
     items = []
     for i in list_instances():
         off = set(wanted(i['name']))
-        items.append(dict(i, off=off))
+        sm = summary(i['name'])
+        items.append(dict(i, off=off, health=sm.get('health', ''), users=sm.get('users') or [],
+                          updated=sm.get('updated', '')))
     return render_template('admin/instances.html', items=items, mods=mods, t=_t)
 
 

@@ -5,11 +5,31 @@
   <h1 class="h3 mb-1"><i class="bi bi-hdd-stack me-2"></i>{{ t('Secondary instances', 'النسخ المنفصلة') }}</h1>
   <p class="text-muted small mb-3">{{ t('Choose what each separate instance offers. Its own administrators cannot change this. A saved change restarts the instance within a minute.', 'اختر ما تتيحه كل نسخة منفصلة. لا يستطيع مسؤولو النسخة تغيير ذلك. يُطبَّق التغيير المحفوظ خلال دقيقة مع إعادة تشغيل النسخة.') }}</p>
   {% for i in items %}
-  <div class="card shadow-sm mb-4">
+  <div class="card shadow-sm mb-4" id="inst-{{ i.name }}">
     <div class="card-header d-flex align-items-center gap-2">
       <strong>{{ i.name }}</strong>{% if i.host %} <a class="small" href="https://{{ i.host }}/" target="_blank" rel="noopener">{{ i.host }}</a>{% endif %}
     </div>
     <div class="card-body">
+      <div class="small mb-2">
+        {% if i.health == '200' %}<span class="badge text-bg-success">{{ t('Running', 'يعمل') }}</span>{% elif i.health %}<span class="badge text-bg-danger">{{ t('Not answering', 'لا يستجيب') }} ({{ i.health }})</span>{% endif %}
+        {% if i.updated %}<span class="text-muted ms-2">{{ t('Last checked', 'آخر فحص') }}: {{ i.updated }}</span>{% endif %}
+      </div>
+      <h2 class="h6">{{ t('Users of this instance', 'مستخدمو هذه النسخة') }} ({{ i.users|length }})</h2>
+      <div class="table-responsive mb-3"><table class="table table-sm mb-0">
+        <thead><tr><th>{{ t('Name', 'الاسم') }}</th><th>{{ t('E-mail', 'البريد') }}</th><th>{{ t('Role', 'الدور') }}</th><th>{{ t('Access', 'نمط الدخول') }}</th><th>{{ t('Status', 'الحالة') }}</th><th>{{ t('Last sign-in', 'آخر دخول') }}</th></tr></thead>
+        <tbody>
+        {% for u in i.users %}
+          <tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role }}</td>
+            <td>{{ {'cms': t('CMS', 'النظام الكامل'), 'portal': t('Employee portal', 'بوابة الموظف'), 'restricted': t('Restricted workspace', 'مساحة عمل محدودة')}.get(u.mode, u.mode or '—') }}</td>
+            <td>{% if u.active %}<span class="badge text-bg-success">{{ t('Active', 'نشط') }}</span>{% else %}<span class="badge text-bg-secondary">{{ t('Inactive', 'غير نشط') }}</span>{% endif %}</td>
+            <td>{{ u.last_login or '—' }}</td></tr>
+        {% else %}
+          <tr><td colspan="6" class="text-muted">{{ t('No data yet (refreshed every 10 minutes).', 'لا توجد بيانات بعد (تتحدث كل 10 دقائق).') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="small text-muted mb-2">{{ t('Users of a separate instance are managed by its own administrator on its address.', 'يدير مستخدمي النسخة المنفصلة مسؤولها على عنوانها.') }}</div>
+      <h2 class="h6">{{ t('Modules offered', 'الموديولات المتاحة') }}</h2>
       <form method="post" action="{{ url_for('admin.instance_save', name=i.name) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% for m in mods %}

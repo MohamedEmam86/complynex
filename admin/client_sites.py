@@ -97,7 +97,12 @@ def client_sites():
             used[s['id']] = CS.month_used(s['id'], day)
         except Exception:
             used[s['id']] = 0
-    return render_template('admin/client_sites/list.html', sites=sites, used=used, month=day.strftime('%Y-%m'),
+    try:
+        from admin.instances import overview, _t as cxt
+        instances = overview()
+    except Exception:
+        instances, cxt = [], (lambda en, ar: en)
+    return render_template('admin/client_sites/list.html', sites=sites, used=used, instances=instances, cxt=cxt, month=day.strftime('%Y-%m'),
                            main_hosts=sorted(CS.main_hosts()))
 
 

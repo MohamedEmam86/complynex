@@ -39,7 +39,24 @@ if [ -f /etc/complynex/instances.list ]; then
     printf '[Service]\nEnvironmentFile=-/etc/complynex/instances.d/%s.env\n' "$NAME" > "/etc/systemd/system/complynex-$NAME.service.d/cx-modules.conf"
   done < /etc/complynex/instances.list
 fi
+install -o root -g root -m 755 "$APP/scripts/instance/summary.sh" /usr/local/sbin/complynex-instance-summary
+cat > /etc/systemd/system/complynex-instance-summary.service <<UNITF
+[Unit]
+Description=ComplyNex: summary of secondary instances for the platform owner
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/complynex-instance-summary
+UNITF
+cat > /etc/systemd/system/complynex-instance-summary.timer <<UNITF
+[Unit]
+Description=ComplyNex: refresh the secondary-instance summary every 10 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target
+UNITF
 systemctl daemon-reload
-systemctl enable --now --quiet complynex-instance-config.path
+systemctl enable --now --quiet complynex-instance-config.path complynex-instance-summary.timer
 echo "instance-config watcher installed"
 

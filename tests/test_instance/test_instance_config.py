@@ -47,6 +47,16 @@ def test_form_to_disabled_and_write(tmp_path):
     assert I.wanted('missing', config_dir=str(tmp_path)) == []
 
 
+def test_summary_reads_root_file(tmp_path):
+    from admin import instances as I
+    (tmp_path / 'msx.summary.json').write_text(json.dumps({'health': '200', 'users': [{'email': 'a@b.c'}]}))
+    assert I.summary('msx', summary_dir=str(tmp_path))['health'] == '200'
+    assert I.summary('../etc', summary_dir=str(tmp_path)) == {}
+    assert I.summary('nosuch', summary_dir=str(tmp_path)) == {}
+    (tmp_path / 'bad.summary.json').write_text('{')
+    assert I.summary('bad', summary_dir=str(tmp_path)) == {}
+
+
 @pytest.mark.parametrize('table,col,move', [
     ('risks', 'risk_owner_id', True), ('incidents', 'assigned_to', True), ('policies', 'approver_id', False), ('cases', 'investigator_id', False),
     ('users', 'manager_id', True), ('policies', 'created_by', False), ('audit_logs', 'owner_id', False),
