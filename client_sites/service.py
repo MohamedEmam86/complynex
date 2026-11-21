@@ -173,6 +173,9 @@ def site_for_request():
     # an active site row wins, also for the instance's own main host: a dedicated instance brands its own
     # address with an open site (scripts/instance/set_branding.py); the form never creates a main-host site
     site = active_sites().get(host)
+    if site is not None and host in main_hosts() and not site.open_to_all:
+        # a closed site row must never lock the users of a main host out (only an open row brands it)
+        site = None
     env[_ENV_KEY] = site
     return site
 
@@ -417,7 +420,7 @@ _COLS = ('host', 'name_en', 'name_ar', 'welcome_en', 'welcome_ar', 'allowed_acce
 
 def save_site(data, site_id=None, db=None):
     db = _db(db)
-    vals = [data[c] for c in _COLS]
+    vals = [bool(data.get(c, False)) if c == 'open_to_all_users' else data[c] for c in _COLS]
     if site_id:
         db.execute('UPDATE client_sites SET ' + ', '.join(f'{c} = %s' for c in _COLS) + ', updated_at = now() WHERE id = %s',
                    (*vals, int(site_id)))

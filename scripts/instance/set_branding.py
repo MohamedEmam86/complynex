@@ -84,9 +84,13 @@ def main(argv=None):
     load_dotenv(os.path.join(root, '.env'), override=True)
     import logging
     logging.disable(logging.WARNING)
+    if not (os.environ.get('CX_INSTANCE_PROFILE') or '').strip():
+        raise SystemExit('refused: this is not a secondary instance (CX_INSTANCE_PROFILE is not set in its .env)')
     from app import app           # the instance's application (app.py builds it on import)
     from client_sites import service as CS
     with app.test_request_context('/'):
+        if CS.normalise_host(a.host) not in CS.main_hosts(app):
+            raise SystemExit('refused: ' + a.host + ' is not one of the own hosts of this instance (MAIN_HOSTS / APP_URL)')
         if raw is not None:
             try:                                  # a bad logo changes nothing
                 CS.check_logo(os.path.basename(a.logo), raw)
