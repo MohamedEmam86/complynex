@@ -26,7 +26,8 @@ Everything client-specific is DATA (table client_sites), managed by the platform
   the Academy host, which this application also serves. HOST_VALIDATION=0 switches the 404 off (break-glass).
 * Sign-in: a user bound to a site (users.site_id) signs in on that site's host only, a site host accepts its own
   users only (others get the normal "invalid e-mail or password"), and the user's access mode must be one the
-  site allows. The platform superadmin signs in anywhere. The same rule is checked on every request (load_user).
+  site allows. A site marked open_to_all_users (a dedicated instance's own branded host) also accepts the users
+  bound to no site; users bound to another site are still refused. The platform superadmin signs in anywhere. The same rule is checked on every request (load_user).
 * Sessions: on a client host the session cookie is named cx_session_<site id>, so sessions never cross hosts
   (cookies stay host-only, secure, httponly, samesite as configured).
 * Limits: a site user without an own daily limit gets the site's default daily limit; the site's monthly
@@ -79,6 +80,10 @@ class Site(dict):
     @property
     def modes(self):
         return [m for m in (self.get('allowed_access_modes') or []) if m in MODES]
+
+    @property
+    def open_to_all(self):
+        return bool(self.get('open_to_all_users'))
 
 
 # ------------------------------------------------------------------ hosts
@@ -165,9 +170,9 @@ def site_for_request():
     if _ENV_KEY in env:
         return env[_ENV_KEY]
     host = normalise_host(request.host)
-    site = None
-    if host not in main_hosts():
-        site = active_sites().get(host)
+    # an active site row wins, also for the instance's own main host: a dedicated instance brands its own
+    # address with an open site (scripts/instance/set_branding.py); the form never creates a main-host site
+    site = active_sites().get(host)
     env[_ENV_KEY] = site
     return site
 
@@ -216,7 +221,8 @@ def user_site_id(user, db=None):
 
 
 def user_allowed_here(user, site=_UNSET):
-    """A site's users on its own host only; the main hosts take users bound to no site. Superadmin: anywhere."""
+    """A site's users on its own host only; the main hosts take users bound to no site, and so does a site that is
+    open to all users. Superadmin: anywhere."""
     if user is None:
         return False
     if not has_request_context() and site is _UNSET:
@@ -227,7 +233,9 @@ def user_allowed_here(user, site=_UNSET):
     sid = user_site_id(user)
     if site is None:
         return sid is None
-    return sid is not None and int(sid) == int(site['id'])
+    if sid is not None:
+        return int(sid) == int(site['id'])
+    return bool(site.get('open_to_all_users'))
 
 
 def _mode_of(user):
@@ -393,6 +401,7 @@ def parse_form(form, existing_id=None, db=None):
         'default_daily_screening_limit': _int('default_daily_screening_limit', True),
         'monthly_org_cap': _int('monthly_org_cap', False) or 0,
         'active': form.get('active') in ('1', 'on', 'true'),
+        'open_to_all_users': form.get('open_to_all_users') in ('1', 'on', 'true'),
     }
     if not errs and host:
         db = _db(db)
@@ -403,7 +412,7 @@ def parse_form(form, existing_id=None, db=None):
 
 
 _COLS = ('host', 'name_en', 'name_ar', 'welcome_en', 'welcome_ar', 'allowed_access_modes', 'default_access_mode',
-         'contact_email', 'default_daily_screening_limit', 'monthly_org_cap', 'active')
+         'contact_email', 'default_daily_screening_limit', 'monthly_org_cap', 'active', 'open_to_all_users')
 
 
 def save_site(data, site_id=None, db=None):

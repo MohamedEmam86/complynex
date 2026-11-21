@@ -298,3 +298,94 @@ def test_registry_superadmin_only(app):
         assert R.ENDPOINT_FEATURE.get(ep) == 'admin.client_sites', ep
         assert getattr(app.view_functions[ep], '_cx_access', None) == [('role', ('superadmin',))], ep
     assert 'auth.site_logo' in app.view_functions
+
+
+# ------------------------------------------------------------------ sites open to all users (dedicated instances)
+OPEN_HOST = 'open.example.test'
+
+
+def _with_open(monkeypatch, extra=None):
+    sites = dict(SITES)
+    sites[OPEN_HOST] = _site(9, OPEN_HOST, open_to_all_users=True, allowed_access_modes=['cms', 'portal', 'restricted'],
+                             default_access_mode='cms')
+    sites.update(extra or {})
+    monkeypatch.setattr(CS, 'active_sites', lambda: sites)
+    return sites
+
+
+def test_open_site_accepts_unbound_users_but_not_other_sites_users(app, monkeypatch):
+    _with_open(monkeypatch)
+    monkeypatch.setattr(CS, '_mode_of', lambda u: u.access_mode)
+    unbound, own, other, sa = U(2, None, mode='cms'), U(5, 9, mode='cms'), U(3, 8), U(4, None, role='superadmin')
+    with app.test_request_context('/', base_url='http://' + OPEN_HOST):
+        assert CS.site_for_request()['id'] == 9 and CS.site_for_request().open_to_all
+        assert CS.user_allowed_here(unbound) and CS.login_user_for_host(unbound) is unbound
+        assert CS.user_allowed_here(own) and CS.user_allowed_here(sa)
+        assert not CS.user_allowed_here(other) and CS.login_user_for_host(other) is None
+    with app.test_request_context('/', base_url='http://' + SITE_HOST):   # a closed site is unchanged
+        assert not CS.user_allowed_here(unbound)
+    with app.test_request_context('/', base_url='http://localhost'):      # the main hosts are unchanged
+        assert CS.user_allowed_here(unbound) and not CS.user_allowed_here(own)
+
+
+def test_open_site_on_the_instance_main_host_brands_its_login(app, monkeypatch):
+    """A dedicated instance brands its own address (a main host of that instance) with an open site row."""
+    _with_open(monkeypatch, {'localhost': _site(10, 'localhost', open_to_all_users=True,
+                                                allowed_access_modes=['cms', 'portal', 'restricted'],
+                                                default_access_mode='cms', name_en='Example Federation')})
+    with app.test_request_context('/', base_url='http://localhost'):
+        site = CS.site_for_request()
+        assert site is not None and site['id'] == 10
+        assert CS.user_allowed_here(U(2, None, mode='cms'))
+        assert CS.login_template('auth/login.html') == 'client_sites/login.html'
+    r = app.test_client().get('/auth/login?lang=en', base_url='http://localhost')
+    assert r.status_code == 200 and b'Example Federation' in r.data and b'cx-site-foot' in r.data
+
+
+def test_parse_form_reads_the_open_flag(app):
+    from werkzeug.datastructures import MultiDict
+
+    class NoDup(FakeDB):
+        def fetchone(self):
+            return None
+    base = [('host', 'client.example.test'), ('name_en', 'Example Client'), ('allowed_access_modes', 'cms')]
+    with app.test_request_context('/'):
+        data, errs = CS.parse_form(MultiDict(base + [('open_to_all_users', '1')]), db=NoDup())
+        assert not errs and data['open_to_all_users'] is True
+        data, errs = CS.parse_form(MultiDict(base), db=NoDup())
+        assert data['open_to_all_users'] is False
+    assert 'open_to_all_users' in CS._COLS
+
+
+def test_set_branding_upserts_an_open_site_with_all_modes(app, monkeypatch):
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                    'scripts', 'instance'))
+    try:
+        import set_branding as SB
+    finally:
+        sys.path.pop(0)
+    saved = {}
+
+    class Rows(FakeDB):
+        def __init__(self, row):
+            super().__init__()
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+    monkeypatch.setattr(CS, 'save_site', lambda data, site_id=None, db=None: saved.update(data=data, id=site_id) or 41)
+    with app.test_request_context('/'):
+        sid, created = SB.upsert('Gov.Example.test', 'Example Federation', 'اتحاد تجريبي', db=Rows(None))
+        assert (sid, created) == (41, True)
+        d = saved['data']
+        assert d['host'] == 'gov.example.test' and d['open_to_all_users'] is True and d['active'] is True
+        assert d['allowed_access_modes'] == ['cms', 'portal', 'restricted'] and d['default_access_mode'] == 'cms'
+        old = dict(id=5, welcome_en='Kept', welcome_ar=None, contact_email='a@example.test',
+                   default_daily_screening_limit=3, monthly_org_cap=7)
+        sid, created = SB.upsert('gov.example.test', 'Renamed', db=Rows(old))
+        assert not created and saved['id'] == 5 and saved['data']['welcome_en'] == 'Kept'
+        assert saved['data']['contact_email'] == 'a@example.test' and saved['data']['monthly_org_cap'] == 7
+        import pytest as _pt
+        with _pt.raises(SystemExit):
+            SB.upsert('not a host', 'X', db=Rows(None))

@@ -55,10 +55,13 @@ with a.test_request_context('/'):
             '<p>See <a href="/_off/screening.history">the history</a> here.</p>'
             '<form action="/_off/aml.x" method="post"><button>go</button></form><p>عربي</p></body></html>')
     out['scrubbed'] = P.scrub_html(page)
-    out['url_governance'] = url_for('governance.index') if 'governance.index' in a.view_functions else None
     out['ep_enabled'] = {e: P.endpoint_enabled(e) for e in
                          ('screening.manual_screen', 'compliance_operations', 'admin.screening_limits',
-                          'dashboard', 'auth.login', 'auth.set_password')}
+                          'dashboard', 'auth.login', 'auth.set_password', 'auth.site_logo', 'auth.portal_login',
+                          'admin.client_sites')}
+    out['site_hook'] = any(getattr(f, '__name__', '') == 'resolve_request' or 'client_site' in getattr(f, '__name__', '')
+                           for f in a.before_request_funcs.get(None, []))
+    out['site_session'] = type(a.session_interface).__name__
     html = '<ul><li><a href="/_off/screening.manual_screen">s</a></li><li><a href="/dashboard">d</a></li></ul>'
     out['pruned'] = str(gate.prune_nav(html))
 c = a.test_client()
@@ -123,6 +126,9 @@ def test_governance_disabled_pages_are_404_and_links_are_pruned(governance):
     assert en['screening.manual_screen'] is False and en['compliance_operations'] is False
     assert en['admin.screening_limits'] is False
     assert en['dashboard'] and en['auth.login'] and en['auth.set_password']
+    # branded sign-in works in the governance profile; the client-site admin pages stay off there
+    assert en['auth.site_logo'] and en['auth.portal_login'] and en['admin.client_sites'] is False
+    assert governance['site_hook'] and governance['site_session'] == 'SiteSessionInterface'
     assert '/_off/' not in governance['pruned'] and '/dashboard' in governance['pruned']
     assert governance['url_ops'] == '/_off/compliance_operations' and governance['url_dashboard'] == '/dashboard'
 

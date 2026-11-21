@@ -46672,3 +46672,11 @@ msgstr "كلمتا المرور غير متطابقتين."
 #: auth/set_password.py templates/auth/set_password.html
 msgid "Your password has been set. Please sign in."
 msgstr "تم تعيين كلمة المرور. يرجى تسجيل الدخول."
+
+#: templates/admin/client_sites/form.html
+msgid "Any user of this platform may sign in here"
+msgstr "يمكن لأي مستخدم على هذه المنصة تسجيل الدخول هنا"
+
+#: templates/admin/client_sites/form.html
+msgid "Use for a dedicated instance: users bound to no site sign in on this address too (users of other client sites are still refused)."
+msgstr "للاستخدام مع نسخة مخصصة: المستخدمون غير المرتبطين بموقع يمكنهم تسجيل الدخول من هذا العنوان أيضاً (ويظل مستخدمو مواقع العملاء الأخرى مرفوضين)."

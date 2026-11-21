@@ -89,6 +89,13 @@
           <label class="form-check-label" for="active">{{ _('Active (the address answers)') }}</label>
         </div>
       </div>
+      <div class="col-12">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="open_to_all_users" name="open_to_all_users" value="1" {{ 'checked' if f.open_to_all_users }}>
+          <label class="form-check-label" for="open_to_all_users">{{ _('Any user of this platform may sign in here') }}</label>
+        </div>
+        <div class="form-text">{{ _('Use for a dedicated instance: users bound to no site sign in on this address too (users of other client sites are still refused).') }}</div>
+      </div>
     </div>
     <div class="card-footer bg-white d-flex gap-2">
       <button class="btn btn-primary" type="submit">{{ _('Save') }}</button>
