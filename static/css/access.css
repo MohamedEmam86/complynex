@@ -163,3 +163,7 @@
   .cx-ws-menu__link { white-space: nowrap; }
   .cx-ws-grid { grid-template-columns: 1fr; }
 }
+
+/* co-brand logo of a client site (client_sites), on a light pill so any logo reads on the dark bar */
+.cx-ws-cobrand { display: flex; align-items: center; background: #fff; border-radius: 8px; padding: 3px 8px; margin-inline-start: .75rem; }
+.cx-ws-cobrand img { max-height: 34px; max-width: 140px; object-fit: contain; display: block; }

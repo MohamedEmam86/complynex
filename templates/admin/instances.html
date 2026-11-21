@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Secondary instances', 'النسخ المنفصلة') }} - {{ company_name }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <h1 class="h3 mb-1"><i class="bi bi-hdd-stack me-2"></i>{{ t('Secondary instances', 'النسخ المنفصلة') }}</h1>
+  <p class="text-muted small mb-3">{{ t('Choose what each separate instance offers. Its own administrators cannot change this. A saved change restarts the instance within a minute.', 'اختر ما تتيحه كل نسخة منفصلة. لا يستطيع مسؤولو النسخة تغيير ذلك. يُطبَّق التغيير المحفوظ خلال دقيقة مع إعادة تشغيل النسخة.') }}</p>
+  {% for i in items %}
+  <div class="card shadow-sm mb-4">
+    <div class="card-header d-flex align-items-center gap-2">
+      <strong>{{ i.name }}</strong>{% if i.host %} <a class="small" href="https://{{ i.host }}/" target="_blank" rel="noopener">{{ i.host }}</a>{% endif %}
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('admin.instance_save', name=i.name) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for m in mods %}
+        <div class="border rounded p-2 mb-2">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" name="on" value="{{ m.key }}" id="{{ i.name }}_{{ m.key }}"{{ ' checked' if m.always or m.key not in i.off }}{{ ' disabled' if m.always }}>
+            <label class="form-check-label fw-bold" for="{{ i.name }}_{{ m.key }}">{{ m.label }}{% if m.always %} <span class="badge bg-secondary">{{ t('always on', 'دائماً مفعّل') }}</span>{% endif %}</label>
+            {% if m.always %}<input type="hidden" name="on" value="{{ m.key }}">{% endif %}
+          </div>
+          {% if m.features %}
+          <div class="row ms-3 mt-1">
+            {% for f in m.features %}
+            <div class="col-md-4 col-sm-6"><div class="form-check">
+              <input class="form-check-input" type="checkbox" name="on" value="{{ f.key }}" id="{{ i.name }}_{{ f.key }}"{{ ' checked' if f.key not in i.off }}>
+              <label class="form-check-label small" for="{{ i.name }}_{{ f.key }}">{{ f.label }}</label>
+            </div></div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+        <button class="btn btn-primary btn-sm" type="submit">{{ t('Save', 'حفظ') }}</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-muted">{{ t('No secondary instances.', 'لا توجد نسخ منفصلة.') }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Remove user', 'إزالة مستخدم') }} - {{ company_name }}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:900px">
+  <h1 class="h4 mb-1"><i class="bi bi-person-x me-2"></i>{{ t('Remove user', 'إزالة مستخدم') }}: {{ u.first_name }} {{ u.last_name }}</h1>
+  <p class="text-muted small mb-3">{{ u.email }} · {{ u.role }}</p>
+  <div class="alert alert-info small">{{ t('This user still has records in the system. Current responsibilities on open records (owner, assignee, manager, lead...) move to the colleague you choose. History (who created, approved, reviewed, decided or logged something, and closed records) stays as it was. Their API keys are revoked. The account is then archived: it can no longer sign in and disappears from the user lists.', 'لهذا المستخدم سجلات في النظام. تنتقل المسؤوليات الحالية على السجلات المفتوحة (المالك، المكلَّف، المدير، القائد...) إلى الزميل الذي تختاره، ويبقى السجل التاريخي (من أنشأ أو اعتمد أو راجع أو قرر أو سجّل، والسجلات المغلقة) كما هو، وتُلغى مفاتيح الـ API الخاصة به. بعد ذلك يُؤرشف الحساب فلا يستطيع الدخول ويختفي من قوائم المستخدمين.') }}</div>
+  <form method="post" action="{{ url_for('admin.delete_user_transfer', user_id=u.id) }}" class="card card-body shadow-sm mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label fw-bold" for="recipient">{{ t('Move responsibilities to', 'نقل المسؤوليات إلى') }}</label>
+    <select class="form-select mb-3" name="recipient" id="recipient" required>
+      {% for p in people %}<option value="{{ p.id }}"{{ ' selected' if p.id == current_user.id }}>{{ p.first_name }} {{ p.last_name }} — {{ p.email }}</option>{% endfor %}
+    </select>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-danger"><i class="bi bi-person-x me-1"></i>{{ t('Move records and remove user', 'نقل السجلات وإزالة المستخدم') }}</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.list_users') }}">{{ t('Cancel', 'إلغاء') }}</a>
+    </div>
+  </form>
+  <div class="card shadow-sm">
+    <div class="card-header fw-bold">{{ t('Records referring to this user', 'السجلات المرتبطة بهذا المستخدم') }}</div>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>{{ t('Record type', 'نوع السجل') }}</th><th>{{ t('Field', 'الحقل') }}</th><th>{{ t('Count', 'العدد') }}</th><th>{{ t('What happens', 'ما سيحدث') }}</th></tr></thead>
+      <tbody>
+      {% for r in refs %}
+        <tr><td>{{ r.table }}</td><td>{{ r.column }}</td><td>{% if r.move and r.status %}{{ r.open }} {{ t('open of', 'مفتوح من') }} {{ r.count }}{% else %}{{ r.count }}{% endif %}</td>
+          <td>{% if r.move %}<span class="badge bg-primary">{{ t('moves to the chosen colleague', 'ينتقل للزميل المختار') }}</span>{% else %}<span class="badge bg-secondary">{{ t('kept as history', 'يبقى كسجل تاريخي') }}</span>{% endif %}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="text-muted">{{ t('No records.', 'لا توجد سجلات.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}
+

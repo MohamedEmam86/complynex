@@ -24,6 +24,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, a
 from flask_login import login_required, current_user
 from utils.decorators import permission_required, admin_required
 from admin import admin_bp
+from admin import user_remove  # noqa: F401 — remove-with-transfer routes
 from models.user import User
 from models.department import Department
 from models.audit import AuditLog
@@ -121,7 +122,7 @@ def list_users():
     from database.db import get_db
     db = get_db()
     f = {k: (request.args.get(k) or '').strip() for k in ('q', 'role', 'department', 'active', 'mfa', 'last_login')}
-    where, params = [], []
+    where, params = ['u.deleted_at IS NULL'], []
     if f['q']:
         like = '%' + f['q'].replace('%', '').replace('_', '') + '%'
         where.append("(u.first_name ILIKE %s OR u.last_name ILIKE %s OR u.email ILIKE %s"
@@ -373,7 +374,13 @@ def delete_user(user_id):
             if admin_count <= 1:
                 flash(gettext('Cannot delete the last remaining admin account.'), 'danger')
                 return redirect(url_for('admin.list_users'))
-        db.execute('DELETE FROM users WHERE id = %s', (user_id,))
+        try:
+            db.execute('DELETE FROM users WHERE id = %s', (user_id,))
+        except Exception:
+            # Records still point at this user (the DB wrapper already rolled the statement back):
+            # choose who receives them, then the account is archived.
+            db.rollback()
+            return redirect(url_for('admin.user_removal_review', user_id=user_id))
         db.commit()
         AuditLog.log(current_user.id, 'Delete User', 'Admin', user_id,
                      f'Deleted user: {user["first_name"]} {user["last_name"]} ({user["email"]})')

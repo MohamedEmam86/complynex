@@ -277,3 +277,8 @@ body.cnx-noscroll { overflow: hidden; }
   .sidebar-container { width: 0 !important; min-width: 0 !important; }
   .cnx-sidebar { box-shadow: 6px 0 26px rgba(0, 0, 0, .4); }
 }
+
+/* co-brand logo of a client site */
+.cnx-sidebar__cobrand { margin: .25rem .75rem .5rem; background: #fff; border-radius: 8px; padding: 6px; text-align: center; }
+.cnx-sidebar__cobrand img { max-height: 48px; max-width: 100%; object-fit: contain; }
+.cnx-sidebar.is-collapsed .cnx-sidebar__cobrand { display: none; }

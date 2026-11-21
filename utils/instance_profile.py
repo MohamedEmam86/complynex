@@ -54,7 +54,7 @@ PROFILES = {
         # access-catalogue modules offered (their blueprints are registered, nothing else is)
         'modules': ('governance', 'policies', 'coi', 'declarations', 'tracker', 'portal', 'admin', 'general'),
         # features of those modules that belong to screening / AML / platform operations
-        'features_off': ('general.operations', 'admin.limits', 'admin.client_sites', 'admin.api',
+        'features_off': ('general.operations', 'admin.limits', 'admin.client_sites', 'admin.api', 'admin.instances',
                          'portal.cobec', 'portal.ghe', 'portal.learning', 'portal.suspicion',
                          'portal.whistleblowing'),
         # blueprints that belong to no catalogue module but serve the enabled ones
@@ -82,8 +82,33 @@ def name():
     return p
 
 
+DISABLED_ENV = 'CX_INSTANCE_DISABLED'   # module / feature keys the platform owner switched off for this instance
+ALWAYS_ON = ('admin', 'general')        # never switched off: users & access, dashboard and sign-in landing
+CORE_FEATURES = ('admin.users', 'admin.audit', 'admin.settings.view')  # the instance's admin always keeps these
+_KEY_RE = None
+
+
+def disabled_keys():
+    """Keys switched off for this instance by the platform owner (admin/instances.py writes them, a root
+    service copies them into the instance's .env as CX_INSTANCE_DISABLED)."""
+    import re
+    global _KEY_RE
+    if _KEY_RE is None:
+        _KEY_RE = re.compile(r'^[a-z][a-z0-9_]*(\.[a-z0-9_*]+)*$')
+    raw = os.environ.get(DISABLED_ENV) or ''
+    return tuple(k for k in (x.strip() for x in raw.split(',')) if k and _KEY_RE.match(k))
+
+
 def spec():
-    return PROFILES[name()]
+    base = PROFILES[name()]
+    off = disabled_keys()
+    if not off or 'modules' not in base:
+        return base
+    s = dict(base)
+    s['modules'] = tuple(m for m in base['modules'] if m in ALWAYS_ON or m not in off)
+    s['features_off'] = tuple(base.get('features_off', ())) + tuple(k for k in off if '.' in k
+                                                                    and k not in CORE_FEATURES)
+    return s
 
 
 def is_full():

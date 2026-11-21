@@ -191,6 +191,7 @@ User=$USR
 Group=$USR
 WorkingDirectory=$INST
 EnvironmentFile=$INST/.env
+EnvironmentFile=-/etc/complynex/instances.d/$NAME.env
 Environment="PATH=$MAIN/venv/bin:/usr/bin:/bin" "HOME=/run/$UNIT" "XDG_CACHE_HOME=/run/$UNIT/.cache"
 ExecStart=$MAIN/venv/bin/gunicorn -c $INST/gunicorn.conf.py --workers $WORKERS --bind 127.0.0.1:$PORT --control-socket /run/$UNIT/gunicorn.ctl "app:create_app()"
 RuntimeDirectory=$UNIT

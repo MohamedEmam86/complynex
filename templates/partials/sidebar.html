@@ -25,6 +25,9 @@
       <i class="bi bi-chevron-double-left"></i>
     </button>
   </div>
+  {% if client_site and client_site.logo_path %}
+  <div class="cnx-sidebar__cobrand"><img src="{{ url_for('auth.site_logo', site_id=client_site.id) }}" alt="{{ client_site.name(get_locale()|string) }}"></div>
+  {% endif %}
 
   <div class="cnx-search">
     <i class="bi bi-search"></i>

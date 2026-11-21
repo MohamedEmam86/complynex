@@ -7,6 +7,9 @@
       <span>{{ company_name or 'ComplyNex' }}</span>
       <span class="cx-ws-brand__sub">{{ _('Workspace') }}</span>
     </a>
+    {% if client_site and client_site.logo_path %}
+    <span class="cx-ws-cobrand"><img src="{{ url_for('auth.site_logo', site_id=client_site.id) }}" alt="{{ client_site.name(get_locale()|string) }}"></span>
+    {% endif %}
     <nav class="cx-ws-menu" aria-label="{{ _('Your modules') }}">
       {% for t in _tiles %}
       <a class="cx-ws-menu__link{% if request.path.startswith(t.url.rstrip('/')) and t.url != '/' %} is-active{% endif %}" href="{{ t.url }}">
