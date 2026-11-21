@@ -43,8 +43,8 @@
         {% if m.is_active %}<span class="badge bg-success">{{ t('Active', 'نشط') }}</span>{% else %}<span class="badge bg-secondary">{{ t('Deactivated', 'موقوف') }}</span>{% endif %}
         {% if m.me %}<span class="badge bg-info text-dark">{{ t('You', 'أنت') }}</span>{% endif %}
       </div>
-      {% if m.me %}
-        <p class="small text-muted mb-0">{{ t('You cannot change your own account here.', 'لا يمكنك تعديل حسابك من هنا.') }}</p>
+      {% if m.me or not m.manageable %}
+        <p class="small text-muted mb-0">{{ t('You cannot change your own account here.', 'لا يمكنك تعديل حسابك من هنا.') if m.me else t('Only the platform administrator can change this account.', 'لا يعدّل هذا الحساب إلا مسؤول المنصة.') }}</p>
       {% else %}
       <form method="post" action="{{ url_for('site_admin.user_access', user_id=m.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -65,6 +65,7 @@
         </form>
         <form method="post" action="{{ url_for('site_admin.user_active', user_id=m.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="state" value="{{ 'off' if m.is_active else 'on' }}">
           <button class="btn btn-outline-{{ 'danger' if m.is_active else 'success' }} btn-sm" type="submit">{{ t('Deactivate', 'إيقاف') if m.is_active else t('Activate', 'تفعيل') }}</button>
         </form>
       </div>

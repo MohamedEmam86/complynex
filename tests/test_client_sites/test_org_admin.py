@@ -45,9 +45,9 @@ def test_grantable_is_only_own_workspace_features():
     assert got == ['vessels.screen', 'vessels.view']
 
 
-def test_site_users_only_when_the_admin_has_it():
+def test_site_users_is_never_given_by_a_site_admin():
     assert 'site.users' not in O.grantable_for({'vessels.view'}, FEATURES)
-    assert 'site.users' in O.grantable_for({'vessels.view', 'site.users'}, FEATURES)
+    assert 'site.users' not in O.grantable_for({'vessels.view', 'site.users'}, FEATURES)
 
 
 def test_requests_outside_grantable_are_dropped():
