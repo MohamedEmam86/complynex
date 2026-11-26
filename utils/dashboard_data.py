@@ -358,7 +358,8 @@ def get_dashboard_context(current_user, dashboard_service=None):
                 return None
             row = db.execute(
                 "SELECT COALESCE(SUM(tco2e), 0) AS total FROM carbon_activity_entries "
-                "WHERE reporting_period_id = %s AND (basis IS NULL OR basis != 'market')",
+                "WHERE reporting_period_id = %s AND (basis IS NULL OR basis != 'market') "
+                "AND NOT COALESCE(reported_separately, FALSE) AND COALESCE(data_status, 'measured') <> 'out_of_boundary'",
                 (period['id'],)
             ).fetchone()
             return round(row['total'], 2) if row else None

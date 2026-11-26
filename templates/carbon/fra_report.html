@@ -52,6 +52,13 @@
       <tr><td>{{ _('Scope 3') }}</td><td>{{ _('Value-chain emissions (assessed categories)') }}</td><td class="text-end">{{ totals.scope3 }}</td></tr>
       {% endif %}
       <tr class="table-light"><th colspan="2">{{ _('Total gross emissions') }}</th><th class="text-end">{{ totals.total_location_based }}</th></tr>
+      {% if 'scope2' in enabled and totals.scope2_market != totals.scope2_location %}
+      <tr><td>{{ _('Scope 2') }}</td><td>{{ _('Market-based (contractual instruments; uncovered consumption at the grid factor)') }}</td><td class="text-end">{{ totals.scope2_market }}</td></tr>
+      {% endif %}
+      <tr class="table-light"><th colspan="2">{{ _('Declared Scope 1 + Scope 2 (%(b)s) — basis of the offset obligation', b=(_('market-based') if declared.basis == 'market' else _('location-based'))) }}</th><th class="text-end">{{ declared.total }}</th></tr>
+      {% if totals.separately_reported_count %}
+      <tr><td>{{ _('Other gases') }}</td><td>{{ _('Gases outside the GHG Protocol basket (e.g. HCFC-22), disclosed separately and not included in the totals above') }}</td><td class="text-end">{{ totals.separately_reported_tco2e }}</td></tr>
+      {% endif %}
     </tbody>
   </table>
 
@@ -107,7 +114,7 @@
   {% if obligation %}
   <p>{{ _('Pursuant to %(ref)s, the company commits to purchasing certified emission-reduction certificates equal to %(p)s per cent of the total emissions declared above (%(req)s tCO2e) through the FRA Climate Project Registry within %(d)s days of report submission (deadline: %(dl)s).', ref=carbon_ref, p=offset_pct, d=offset_days, req=obligation.required_tco2e, dl=obligation.deadline_date) }}</p>
   {% else %}
-  <p>{{ _('Upon submission of this report, the company will purchase certified emission-reduction certificates equal to %(p)s per cent of the total declared emissions (%(est)s tCO2e estimated) through the FRA Climate Project Registry within %(d)s days.', p=offset_pct, d=offset_days, est=((totals.total_location_based or 0) * (offset_pct|float) / 100) | round(3)) }}</p>
+  <p>{{ _('Upon submission of this report, the company will purchase certified emission-reduction certificates equal to %(p)s per cent of the declared Scope 1 + Scope 2 emissions (%(est)s tCO2e estimated) through the FRA Climate Project Registry within %(d)s days.', p=offset_pct, d=offset_days, est=((declared.total or 0) * (offset_pct|float) / 100) | round(3)) }}</p>
   {% endif %}
 
   <div class="mt-5">

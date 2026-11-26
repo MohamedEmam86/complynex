@@ -34,7 +34,7 @@ from utils.decorators import permission_required
 from . import accounting as A
 from . import journey as J
 from . import service as S
-from .engine import SCOPE3_CATEGORIES
+from .engine import SCOPE3_CATEGORIES, compute_scope_totals
 from .routes import carbon_bp as bp
 
 MODULE = 'carbon'
@@ -166,6 +166,10 @@ def activity():
                 _log('carbon_activity_add', eid, f"{res['tco2e']} tCO2e")
                 flash(_('Recorded %(t)s tCO2e. Attach the evidence (invoice, meter reading, ticket).', t=res['tco2e']),
                       'success' if res['unit_ok'] else 'warning')
+                if res.get('converted'):
+                    flash(_('The quantity was converted to the factor unit; the value and unit from the bill are kept with the entry.'), 'info')
+                if res.get('reported_separately'):
+                    flash(_('This gas is outside the GHG Protocol basket (e.g. HCFC-22): it is disclosed separately and not added to the scope totals.'), 'info')
                 return redirect(url_for('carbon.activity_files', entry_id=eid))
         except S.CarbonError as e:
             _err(e)
@@ -182,8 +186,9 @@ def activity():
     inside, outside = J.boundary_split(rows, en)
     return render_template('carbon/acc/activity.html', p=p, rows=shown, codes=codes, sites=S.sites(),
                            wf=S.workflow(p['id']), locked=A.is_locked(S.workflow(p['id'])), scope=scope, enabled=en,
-                           in_total=round(sum(float(e['tco2e'] or 0) for e in inside), 3),
-                           out_total=round(sum(float(e['tco2e'] or 0) for e in outside), 3), out_count=len(outside))
+                           in_total=compute_scope_totals(inside)['total_location_based'],
+                           in_totals=compute_scope_totals(inside), statuses=A.DATA_STATUSES,
+                           out_total=compute_scope_totals(outside)['total_location_based'], out_count=len(outside))
 
 
 @bp.route('/activity/<int:entry_id>/files')

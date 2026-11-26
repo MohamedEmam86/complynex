@@ -45,7 +45,7 @@
       {% if period.verifier_name %}<div class="col-auto"><strong>{{ _('Verifier:') }}</strong> {{ period.verifier_name }}</div>{% endif %}
       {% if period.sent_to_verifier_at %}<div class="col-auto"><strong>{{ _('Sent:') }}</strong> {{ period.sent_to_verifier_at|fmt_dt }}</div>{% endif %}
       {% if period.certified_at %}<div class="col-auto"><strong>{{ _('Certified:') }}</strong> {{ period.certified_at|fmt_dt }}</div>{% endif %}
-      {% if period.submitted_to_fra_at %}<div class="col-auto"><strong>{{ _('Submitted to FRA:') }}</strong> {{ period.submitted_to_fra_at|fmt_dt }}</div>{% endif %}
+      {% if period.submitted_to_fra_at %}<div class="col-auto"><strong>{{ _('Submitted to FRA:') }}</strong> {{ period.submitted_to_fra_at|fmt_dt }}{% if period.fra_receipt_ref %} · {{ _('receipt') }} {{ period.fra_receipt_ref }}{% endif %}</div>{% endif %}
     </div>
 
     {% if current_user.can_edit('carbon') %}
@@ -75,6 +75,22 @@
       </div>
       <div class="col-md-1">
         <button class="btn btn-success btn-sm w-100">{{ _('Update') }}</button>
+      </div>
+      <div class="col-12 small text-muted mt-1">{{ _('When moving to Submitted: the date the report reached the regulator and its receipt start the offset window; state the Scope 2 basis used in the submitted report.') }}</div>
+      <div class="col-md-2">
+        <label class="form-label small">{{ _('Submitted to the regulator on') }}</label>
+        <input type="date" class="form-control form-control-sm" name="submitted_on" value="{{ period.submitted_to_fra_at or '' }}" max="{{ today_iso }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">{{ _('Regulator receipt no.') }}</label>
+        <input class="form-control form-control-sm" name="fra_receipt_ref" value="{{ period.fra_receipt_ref or '' }}" maxlength="100">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">{{ _('Scope 2 basis in the report') }}</label>
+        <select class="form-select form-select-sm" name="scope2_basis">
+          <option value="location" {% if declared.basis == 'location' %}selected{% endif %}>{{ _('Location-based (grid)') }} — {{ declared.location }} tCO2e</option>
+          <option value="market" {% if declared.basis == 'market' %}selected{% endif %}>{{ _('Market-based (contracts)') }} — {{ declared.market }} tCO2e</option>
+        </select>
       </div>
     </form>
     {% endif %}
@@ -123,12 +139,15 @@
     <div class="col-lg-4">
       <div class="ecx-card p-4 h-100">
         <h6><i class="bi bi-cloud-haze2 me-1"></i>{{ _('Declared emissions (current boundary)') }}</h6>
-        <div class="display-6">{{ totals.total_location_based }} <span class="fs-6 text-muted">{{ _('tCO2e') }}</span></div>
+        <div class="display-6">{{ declared.total }} <span class="fs-6 text-muted">{{ _('tCO2e') }}</span></div>
+        <div class="small text-muted">{{ _('Scope 1 + Scope 2 (%(b)s): the total the regulator report declares and the offset is based on.', b=(_('market-based') if declared.basis == 'market' else _('location-based'))) }}</div>
         <ul class="list-unstyled small mb-0 mt-2">
           {% if 'scope1' in enabled %}<li>{{ _('Scope 1:') }} <strong>{{ totals.scope1 }}</strong> {{ _('tCO2e') }}</li>{% endif %}
-          {% if 'scope2' in enabled %}<li>{{ _('Scope 2 (location):') }} <strong>{{ totals.scope2_location }}</strong> {{ _('tCO2e') }}</li>{% endif %}
+          {% if 'scope2' in enabled %}<li>{{ _('Scope 2 (location):') }} <strong>{{ totals.scope2_location }}</strong> {{ _('tCO2e') }}</li>
+          <li>{{ _('Scope 2 (market):') }} <strong>{{ totals.scope2_market }}</strong> {{ _('tCO2e') }}</li>{% endif %}
           {% if 'scope3' in enabled %}<li>{{ _('Scope 3:') }} <strong>{{ totals.scope3 }}</strong> {{ _('tCO2e') }}</li>
           {% else %}<li class="text-muted">{{ _('Scope 3: recorded but outside the reporting boundary (not declared)') }}</li>{% endif %}
+          {% if totals.separately_reported_count %}<li class="text-muted">{{ _('Gases outside the GHG Protocol basket (e.g. HCFC-22), disclosed separately and not in the totals:') }} <strong>{{ totals.separately_reported_tco2e }}</strong> {{ _('tCO2e') }}</li>{% endif %}
         </ul>
       </div>
     </div>
@@ -142,10 +161,17 @@
         <div class="col-auto">
           <div class="small text-muted">{{ _('Required') }}</div>
           <div class="fs-4">{{ obligation.required_tco2e }} tCO2e</div>
+          <div class="small text-muted">{{ obligation.offset_pct }}% × {{ obligation.total_emissions_tco2e }} tCO2e ({{ _('Scope 1 + Scope 2, %(b)s', b=(_('market-based') if obligation.scope2_basis == 'market' else _('location-based'))) }})</div>
+          <div class="small text-muted">{{ _('Submitted') }} {{ obligation.report_submitted_date }}{% if obligation.report_receipt_ref %} · {{ _('receipt') }} {{ obligation.report_receipt_ref }}{% endif %}</div>
+          {% if purchased < obligation.required_tco2e|float %}<div class="small text-danger">{{ _('Still to buy:') }} {{ '%.3f'|format(obligation.required_tco2e|float - purchased) }} tCO2e</div>{% endif %}
         </div>
         <div class="col-auto">
           <div class="small text-muted">{{ _('Purchased') }}</div>
           <div class="fs-4 text-{{ 'success' if purchased >= obligation.required_tco2e|float else 'warning' }}">{{ purchased }} tCO2e</div>
+        </div>
+        <div class="col-auto">
+          <div class="small text-muted">{{ _('Retired in the registry') }}</div>
+          <div class="fs-5">{{ retired }} tCO2e</div>
         </div>
         <div class="col-auto">
           <div class="small text-muted">{{ _('Deadline') }}</div>
@@ -179,7 +205,14 @@
               <td>{{ pu.fra_project_id or '-' }}</td><td>{{ pu.standard or '-' }}</td><td>{{ pu.vintage_year or '-' }}</td>
               <td class="small text-break">{{ pu.serial_numbers or '-' }}</td>
               <td>{{ pu.quantity_tco2e }}</td><td>{{ pu.purchase_date }}</td>
-              <td>{% if pu.retired_on %}{{ pu.retired_on }}{% else %}<span class="badge bg-warning text-dark">{{ _('not retired') }}</span>{% endif %}</td>
+              <td>{% if pu.retired_on %}{{ pu.retired_on }}{% if pu.retirement_ref %}<div class="small text-muted">{{ pu.retirement_ref }}</div>{% endif %}
+                {% else %}<span class="badge bg-warning text-dark">{{ _('not retired') }}</span>
+                  {% if current_user.can_edit('carbon') %}<form method="POST" action="{{ url_for('carbon.fra_offset_retire', purchase_id=pu.id) }}" class="d-flex flex-wrap gap-1 mt-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="date" name="retired_on" class="form-control form-control-sm" style="width:9rem" required aria-label="{{ _('Retired on') }}">
+                    <input name="retirement_ref" class="form-control form-control-sm" style="width:9rem" placeholder="{{ _('Retirement ref.') }}" required aria-label="{{ _('Retirement ref.') }}">
+                    <button class="btn btn-sm btn-outline-success">{{ _('Record retirement') }}</button></form>{% endif %}
+                {% endif %}</td>
               <td>{{ pu.cost_egp or '-' }}</td><td class="small">{{ pu.created_by_email or '' }}</td>
             </tr>
           {% endfor %}
@@ -232,6 +265,10 @@
           <label class="form-label small">{{ _('Retired on') }}</label>
           <input type="date" class="form-control form-control-sm" name="retired_on">
         </div>
+        <div class="col-md-2">
+          <label class="form-label small">{{ _('Retirement ref.') }}</label>
+          <input class="form-control form-control-sm" name="retirement_ref" maxlength="150">
+        </div>
         <div class="col-md-1">
           <button class="btn btn-success btn-sm w-100">{{ _('Log') }}</button>
         </div>
@@ -239,7 +276,7 @@
       {% endif %}
     {% else %}
       {{ cx.empty('bi-hourglass', _('No offset obligation yet.'), none) }}
-      <p class="text-muted small mb-0">{{ _('It is created automatically when the report status is moved to Submitted: %(p)s per cent of the declared total, due within %(d)s days. Certificates are bought through the climate-project registry named by the regulator.', p=offset_pct, d=offset_days) }}</p>
+      <p class="text-muted small mb-0">{{ _('It is created automatically when the report status is moved to Submitted: %(p)s per cent of the declared Scope 1 + Scope 2 total, bought within %(d)s days of the date the report reached the regulator. Certificates are bought through the climate-project registry named by the regulator; their retirement is recorded separately.', p=offset_pct, d=offset_days) }}</p>
     {% endif %}
   </div>
   {% endif %}

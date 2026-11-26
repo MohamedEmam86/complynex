@@ -74,7 +74,7 @@ def seed(ctx):
                      'source': 'DESNZ/DEFRA GHG conversion factors 2025 (demo copy)', 'version_label': f'{y}'})
     F('NMF_R410A', {'scope': 'scope1', 'category': 'Fugitive emissions', 'activity': 'Refrigerant R-410A — AC top-ups',
                     'unit': 'kg', 'factor_kgco2e': '2088', 'effective_from': f'{y - 1}-01-01', 'vintage_year': '2014',
-                    'source': 'IPCC AR5 GWP-100 (demo copy)'})
+                    'source': 'IPCC AR4 GWP-100 (demo copy)', 'gwp_basis': 'AR4'})
     F('NMF_AIR_DOM', {'scope': 'scope3', 'category': 'Business travel', 'ghg_category_no': '6',
                       'activity': 'Air travel — domestic (Cairo–Assiut)', 'unit': 'passenger-km', 'factor_kgco2e': '0.246',
                       'effective_from': f'{y - 1}-01-01', 'vintage_year': '2024', 'source': src24})

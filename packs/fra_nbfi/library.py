@@ -767,6 +767,10 @@ PARAMETERS = [
        'عدد الأيام التي يمكن أن يظل فيها منصب مدير الفرع شاغرًا', 'FRA decrees on branches'),
     # carbon footprint — values the carbon module used before they became parameters.
     # TODO(compliance-review): confirm each against the FRA carbon-footprint decision.
+    _p('carbon.report_threshold_strict', 'true', 'boolean', None,
+       'The carbon-report threshold applies when capital or equity EXCEEDS it (true) or is equal or more (false)',
+       'يسري حد تقرير الكربون عندما يزيد رأس المال أو حقوق الملكية عليه (true) أو يساويه فأكثر (false)',
+       'FRA Board Decision 36/2026, art. 1'),
     _p('carbon.offset_pct', '20', 'percent', '%', 'Share of declared emissions to offset',
        'نسبة الانبعاثات المعلنة الواجب تعويضها', 'FRA carbon-footprint decision (to confirm)'),
     _p('carbon.offset_deadline_days', '90', 'integer', 'days', 'Days after report submission to buy the offsets',

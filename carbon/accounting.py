@@ -38,7 +38,7 @@ Every regulatory number (thresholds, percentages) arrives as an argument.
 from collections import defaultdict
 from datetime import date
 
-from .engine import compute_entry_emissions
+from .engine import compute_entry_emissions, convert_quantity, norm_unit, scope2_location_market, to_kwh
 
 APPROACHES = ('operational_control', 'financial_control', 'equity_share')
 
@@ -77,8 +77,27 @@ def select_factor_version(versions, on_date):
 
 
 def units_match(entry_unit, factor_unit):
-    norm = lambda u: (u or '').strip().lower().replace(' ', '').replace('³', '3')  # noqa: E731
-    return norm(entry_unit) == norm(factor_unit)
+    return norm_unit(entry_unit) == norm_unit(factor_unit)
+
+
+# Data status of a record: lets a branch say "the bill shows zero", "this source does not
+# apply here" or "outside the boundary" instead of leaving a gap that looks like missing data.
+DATA_STATUSES = ('measured', 'zero_documented', 'not_applicable', 'out_of_boundary')
+REASON_STATUSES = ('not_applicable', 'out_of_boundary')   # need a written reason, no bill
+
+
+def needs_evidence(e):
+    return (e.get('data_status') or 'measured') not in REASON_STATUSES
+
+
+def to_factor_unit(quantity, unit, factor_unit):
+    """(quantity in the factor's unit, None) or (None, error message)."""
+    if not unit or units_match(unit, factor_unit):
+        return float(quantity), None
+    q = convert_quantity(quantity, unit, factor_unit)
+    if q is None:
+        return None, f'the factor is per {factor_unit}: enter the quantity in {factor_unit} (or a unit that converts exactly to it)'
+    return q, None
 
 
 def compute_activity(quantity, factor, share=1.0, entry_unit=None):
@@ -99,13 +118,32 @@ def scope2_dual(entries):
     Market-based = instrument entries + location entries of site-months that no
     instrument covers (grid factor as fallback, GHG Protocol Scope 2 Guidance).
     """
-    s2 = [e for e in entries if e.get('scope') == 'scope2']
-    covered = {(e.get('site_id'), e.get('activity_month')) for e in s2 if (e.get('basis') or 'location') == 'market'}
-    loc = sum(float(e.get('tco2e') or 0) for e in s2 if (e.get('basis') or 'location') != 'market')
-    mkt = sum(float(e.get('tco2e') or 0) for e in s2 if (e.get('basis') or 'location') == 'market')
-    mkt += sum(float(e.get('tco2e') or 0) for e in s2 if (e.get('basis') or 'location') != 'market'
-               and (e.get('site_id'), e.get('activity_month')) not in covered)
+    from .engine import is_reported_separately
+    loc, mkt = scope2_location_market([e for e in entries if not is_reported_separately(e)])
     return round(loc, 3), round(mkt, 3)
+
+
+def scope2_coverage(entries):
+    """Per site and month: consumption (kWh, location entries) and instrument coverage (kWh,
+    market entries). Used to refuse and to flag coverage above the metered consumption."""
+    out = {}
+    for e in entries:
+        if e.get('scope') != 'scope2':
+            continue
+        g = out.setdefault((e.get('site_id'), e.get('activity_month')), {'consumed': 0.0, 'covered': 0.0, 'market': False,
+                                                                          'location': False, 'ids': [], 'comparable': True})
+        q = to_kwh(e.get('quantity'), e.get('unit'))
+        if q is None:
+            g['comparable'] = False   # steam in tonnes, spend-based factors…: coverage cannot be measured in kWh
+            q = 0.0
+        if (e.get('basis') or 'location') == 'market':
+            g['covered'] += q
+            g['market'] = True
+        else:
+            g['consumed'] += q
+            g['location'] = True
+        g['ids'].append(e.get('id'))
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -218,12 +256,29 @@ def dq_issues(entries, period_start, period_end, prior_entries=(), outlier_pct=5
         if e.get('factor_unit') is not None and e.get('unit') is not None and not units_match(e['unit'], e['factor_unit']):
             out.append({'severity': 'critical', 'code': 'unit_mismatch', 'entry_id': e.get('id'),
                         'message': f"{e.get('activity')}: unit {e['unit']} ≠ factor unit {e['factor_unit']}"})
-        if has_evidence is not None and not has_evidence(e):
+        st = e.get('data_status') or 'measured'
+        if st in REASON_STATUSES and not (e.get('notes') or '').strip():
+            out.append({'severity': 'critical', 'code': 'no_reason', 'entry_id': e.get('id'),
+                        'message': f"{e.get('activity')}: marked '{st}' without a written reason"})
+        if has_evidence is not None and needs_evidence(e) and not has_evidence(e):
             out.append({'severity': 'critical', 'code': 'unsupported', 'entry_id': e.get('id'),
                         'message': f"{e.get('activity')}: no supporting evidence"})
         if (e.get('quantity') or 0) < 0:
             out.append({'severity': 'critical', 'code': 'negative', 'entry_id': e.get('id'),
                         'message': f"{e.get('activity')}: negative quantity"})
+    for (site, month), g in scope2_coverage(entries).items():
+        if g['market'] and not g['location']:
+            out.append({'severity': 'warning', 'code': 'instrument_without_consumption',
+                        'message': f"site {site or '-'} {month or ''}: contractual instrument recorded without the metered "
+                                   f"consumption (location-based entry) for the same site and month"})
+        elif g['market'] and not g['comparable']:
+            out.append({'severity': 'warning', 'code': 'scope2_units_not_comparable',
+                        'message': f"site {site or '-'} {month or ''}: consumption and instrument are not both in energy units, "
+                                   f"so the covered share cannot be measured — market-based uses the instrument only"})
+        elif g['covered'] > g['consumed'] + 1e-9:
+            out.append({'severity': 'critical', 'code': 'over_covered',
+                        'message': f"site {site or '-'} {month or ''}: instruments cover {g['covered']:,.0f} kWh, "
+                                   f"more than the {g['consumed']:,.0f} kWh consumed"})
     months = month_starts(period_start, period_end)
     seen = defaultdict(set)
     for e in entries:

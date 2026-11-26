@@ -183,8 +183,9 @@ def dashboard():
         recent_entries=recent_entries, scope_labels=SCOPE_LABELS,
         entry_count=len(entries), charts=charts,
         scope_cfg=scope_cfg, enabled_scopes=enabled,
-        outside_count=len(outside), outside_tco2e=round(sum(float(e['tco2e'] or 0) for e in outside), 3),
-        outside_by_scope={sc: round(sum(float(e['tco2e'] or 0) for e in outside if e['scope'] == sc), 3)
+        outside_count=len(outside), outside_tco2e=compute_scope_totals(outside)['total_location_based'],
+        outside_by_scope={sc: (lambda t, k: t['scope2_location'] if k == 'scope2' else t[k])(
+                              compute_scope_totals([e for e in outside if e['scope'] == sc]), sc)
                           for sc in ('scope1', 'scope2', 'scope3') if any(e['scope'] == sc for e in outside)},
     )
 
@@ -230,28 +231,22 @@ def entry_new():
             flash(_('That scope is not part of your current reporting boundary. Enable it in Carbon Settings first.'), 'warning')
             return redirect(url_for('carbon.entry_new'))
 
+        # Same single calculation path as Activity data (versioned factor, units, boundary share, statuses).
+        from carbon import service as S
+        if not factor.get('factor_code'):
+            flash(_('Please select a valid emission factor.'), 'danger')
+            return redirect(url_for('carbon.activity'))
         quantity = request.form.get('quantity', type=float) or 0.0
-        tco2e = compute_entry_emissions(quantity, factor['factor_kgco2e'])
-
-        # NOTE: execute_db() returns rowcount on Postgres, not the RETURNING
-        # value — for INSERT ... RETURNING id we go through get_db() directly
-        # and read cursor.fetchone(), matching models/risk.py's convention.
-        db = get_db()
-        cursor = db.execute(
-            """INSERT INTO carbon_activity_entries
-               (reporting_period_id, site_id, scope, category, ghg_category_no, activity,
-                calc_method, quantity, unit, factor_id, tco2e, basis, notes, created_by,
-                factor_code, factor_kgco2e_used, factor_source_used, factor_vintage_used, gross_tco2e, boundary_share)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,1) RETURNING id""",
-            (period['id'], request.form.get('site_id', type=int) or None, factor['scope'],
-             factor['category'], factor['ghg_category_no'], factor['activity'],
-             request.form.get('calc_method', 'activity_based'), quantity, factor['unit'],
-             factor['id'], tco2e, request.form.get('basis', 'location'),
-             request.form.get('notes') or None, current_user.id,
-             factor.get('factor_code'), factor['factor_kgco2e'], factor.get('source'), factor.get('vintage_year'), tco2e),
-        )
-        entry_id = cursor.fetchone()[0]
-        db.commit()
+        try:
+            entry_id, res = S.add_entry(period['id'], {
+                'factor_code': factor['factor_code'], 'quantity': quantity, 'unit': request.form.get('unit') or None,
+                'site_id': request.form.get('site_id', type=int) or None, 'basis': request.form.get('basis', 'location'),
+                'notes': request.form.get('notes') or None, 'activity_month': request.form.get('activity_month') or '',
+                'data_status': request.form.get('data_status') or 'measured'}, current_user.id)
+        except S.CarbonError as e:
+            flash(_(str(e)), 'danger')
+            return redirect(url_for('carbon.activity'))
+        tco2e = res['tco2e']
 
         evidence_file = request.files.get('evidence')
         evidence_path = _save_evidence(evidence_file, entry_id)
@@ -412,6 +407,8 @@ def settings():
     applicability = None
     basis = max(x for x in [cfg['issued_capital_egp'] or 0, cfg['net_equity_egp'] or 0])
     if basis > 0:
+        from carbon.engine import threshold_status
+        from carbon.service import threshold_strict
         esg_t = float(_param('carbon.esg_report_threshold_egp', 100_000_000))
         tcfd_t = float(_param('carbon.tcfd_threshold_egp', 500_000_000))
         carb_t = float(_param('carbon.report_threshold_egp', 100_000_000))
@@ -419,8 +416,12 @@ def settings():
             'basis_egp': float(basis),
             'esg_107': basis >= esg_t,      # ESG report threshold (parameter)
             'tcfd_108': basis >= tcfd_t,    # TCFD layer threshold (parameter)
-            'carbon_36': basis >= carb_t,   # carbon report + offsets threshold (parameter)
+            # carbon report + offsets: 'exceeds' or 'equal or more' per parameter carbon.report_threshold_strict;
+            # None = one of the two values is missing and the other does not pass
+            'carbon_36': threshold_status([cfg['issued_capital_egp'], cfg['net_equity_egp']], carb_t,
+                                          strict=threshold_strict()),
             'thresholds': {'esg': esg_t, 'tcfd': tcfd_t, 'carbon': carb_t},
+            'carbon_strict': threshold_strict(),
         }
 
     entry_counts = {r['scope']: r['cnt'] for r in (query_db(
@@ -520,7 +521,13 @@ def _fra_context():
     required = float(obligation['required_tco2e']) if obligation else None
     offset_progress = round(min(100.0, 100.0 * purchased / required), 1) if required else None
 
-    return dict(period=period, cfg=cfg, enabled=enabled, entries=entries, totals=totals,
+    from carbon.engine import regulator_declared_total
+    retired = sum(float(x['quantity_tco2e'] or 0) for x in purchases if x.get('retired_on'))
+    basis = (obligation or {}).get('scope2_basis') or 'location'
+    declared = {'basis': basis, 'total': regulator_declared_total(totals, basis),
+                'location': regulator_declared_total(totals, 'location'), 'market': regulator_declared_total(totals, 'market')}
+    return dict(period=period, cfg=cfg, enabled=enabled, entries=entries, totals=totals, declared=declared,
+                retired=round(retired, 3),
                 obligation=obligation, purchases=purchases, purchased=round(purchased, 3),
                 days_left=days_left, readiness=readiness, calendar=calendar,
                 verifiers=verifiers, statuses=FRA_STATUSES, offset_progress=offset_progress,
@@ -533,7 +540,8 @@ def _fra_context():
 def fra_compliance():
     from carbon.journey import legal_basis
     ctx = _fra_context()
-    return render_template('carbon/fra_compliance.html', **ctx, legal=legal_basis(),
+    from datetime import date
+    return render_template('carbon/fra_compliance.html', **ctx, legal=legal_basis(), today_iso=date.today().isoformat(),
                            offset_pct=_param('carbon.offset_pct', 20), offset_days=_param('carbon.offset_deadline_days', 90))
 
 
@@ -567,6 +575,25 @@ def fra_status():
             flash(_('Name the independent verifier before marking the report %(s)s.', s=_(new_status)), 'error')
             return redirect(url_for('carbon.fra_compliance'))
 
+    # Submission: the legal clock (offset purchase window) runs from the date the report reached the
+    # regulator (FRA Decision 36/2026 art. 2: "من تاريخ موافاة الهيئة"), entered here with its receipt.
+    submitted_on = None
+    receipt = (request.form.get('fra_receipt_ref') or '').strip()[:100] or None
+    s2_basis = 'market' if request.form.get('scope2_basis') == 'market' else 'location'
+    if new_status == 'Submitted':
+        raw = (request.form.get('submitted_on') or '').strip()
+        try:
+            submitted_on = date.fromisoformat(raw)   # required: it starts the legal offset window
+        except ValueError:
+            flash(_('Enter the submission date as shown on the regulator receipt.'), 'error')
+            return redirect(url_for('carbon.fra_compliance'))
+        if submitted_on > date.today():
+            flash(_('The submission date cannot be in the future.'), 'error')
+            return redirect(url_for('carbon.fra_compliance'))
+        if period.get('certified_at') and submitted_on < period['certified_at']:
+            flash(_('The submission date cannot be before the verification date (%(d)s).', d=period['certified_at']), 'error')
+            return redirect(url_for('carbon.fra_compliance'))
+
     sets = ["fra_status = %s"]
     params = [new_status]
     if verifier_name:
@@ -586,37 +613,46 @@ def fra_status():
     if new_status == 'Certified':
         sets.append("certified_at = CURRENT_DATE")
     if new_status == 'Submitted':
-        sets.append("submitted_to_fra_at = CURRENT_DATE")
+        sets.append("submitted_to_fra_at = %s"); params.append(submitted_on)
+        sets.append("fra_receipt_ref = %s"); params.append(receipt)
     params.append(period['id'])
     execute_db(f"UPDATE esg_reporting_periods SET {', '.join(sets)} WHERE id = %s", tuple(params))
 
-    # Submitting the report starts the legal 90-day offset window:
-    # obligation = 20% of the declared (enabled-scope) emissions.
+    # Submitting the report starts the legal offset window: obligation = the set share of the
+    # Scope 1 + Scope 2 total DECLARED in the report (Scope 3 never counts), on the Scope 2 basis
+    # the report states. Re-submitting with a corrected date or basis updates the open obligation.
     if new_status == 'Submitted':
+        from carbon.engine import regulator_declared_total
         ctx = _fra_context()
-        total = float(ctx['totals']['total_location_based'] or 0)
+        total = regulator_declared_total(ctx['totals'], s2_basis)
         pct = float(_param('carbon.offset_pct', 20))
         days = int(_param('carbon.offset_deadline_days', 90))
         required = round(total * pct / 100.0, 3)
-        existing = query_db("SELECT id, status FROM carbon_offset_obligations WHERE reporting_period_id = %s",
+        deadline = submitted_on + timedelta(days=days)
+        existing = query_db("SELECT * FROM carbon_offset_obligations WHERE reporting_period_id = %s",
                             (period['id'],), one=True)
-        if existing and existing['status'] == 'CANCELLED':
-            # Re-submitted after a revert: the cancelled obligation starts again.
+        if existing:
+            AuditLog.log(current_user.id, 'UPDATE', module='carbon', item_id=existing['id'],
+                         details=f"Offset obligation re-based on submission: required {existing['required_tco2e']} -> {required} tCO2e, "
+                                 f"deadline {existing['deadline_date']} -> {deadline}, basis {existing.get('scope2_basis')} -> {s2_basis}, "
+                                 f"status {existing['status']}")
             execute_db("""
                 UPDATE carbon_offset_obligations SET total_emissions_tco2e = %s, offset_pct = %s, required_tco2e = %s,
-                    report_submitted_date = CURRENT_DATE, deadline_date = CURRENT_DATE + %s, status = 'OPEN'
-                WHERE id = %s""", (total, pct, required, days, existing['id']))
-            flash(_('Report marked as submitted. Offset obligation created: %(req)s tCO2e (%(pct)s%%) due within %(days)s days.',
-                    req=required, pct=pct, days=days), 'info')
-        elif not existing:
+                    report_submitted_date = %s, deadline_date = %s, scope2_basis = %s, report_receipt_ref = %s,
+                    status = 'OPEN'
+                WHERE id = %s""", (total, pct, required, submitted_on, deadline, s2_basis, receipt, existing['id']))
+        else:
             execute_db("""
                 INSERT INTO carbon_offset_obligations
                     (reporting_period_id, total_emissions_tco2e, offset_pct, required_tco2e,
-                     report_submitted_date, deadline_date, created_by)
-                VALUES (%s, %s, %s, %s, CURRENT_DATE, CURRENT_DATE + %s, %s)
-            """, (period['id'], total, pct, required, days, current_user.id))
-            flash(_('Report marked as submitted. Offset obligation created: %(req)s tCO2e (%(pct)s%%) due within %(days)s days.',
-                    req=required, pct=pct, days=days), 'info')
+                     report_submitted_date, deadline_date, created_by, scope2_basis, report_receipt_ref)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (period['id'], total, pct, required, submitted_on, deadline, current_user.id, s2_basis, receipt))
+        flash(_('Report submitted on %(s)s. Offset obligation: %(req)s tCO2e (%(pct)s%% of %(t)s tCO2e, Scope 1 + Scope 2, %(b)s), purchase by %(d)s.',
+                s=submitted_on, req=required, pct=pct, t=total,
+                b=_('market-based') if s2_basis == 'market' else _('location-based'), d=deadline), 'info')
+        if not receipt:
+            flash(_('Record the regulator receipt number: it proves the date the offset window started.'), 'warning')
 
     # Back to Draft: the report is no longer submitted, so the offset obligation
     # its submission created is cancelled (kept, with any purchases, for the record).
@@ -654,22 +690,80 @@ def fra_offset_purchase():
         flash(_('Project name, quantity and purchase date are required.'), 'error')
         return redirect(url_for('carbon.fra_compliance'))
 
+    if qty <= 0:
+        flash(_('The quantity must be positive.'), 'error')
+        return redirect(url_for('carbon.fra_compliance'))
+    clash = _serial_clash(request.form.get('serial_numbers'), request.form.get('registry_reference'))
+    if clash:
+        flash(_('These certificates are already recorded (%(c)s): a unit can be counted only once.', c=clash), 'error')
+        return redirect(url_for('carbon.fra_compliance'))
+    if request.form.get('retired_on') and not (request.form.get('retirement_ref') or '').strip():
+        flash(_('Give the registry retirement reference together with the retirement date.'), 'error')
+        return redirect(url_for('carbon.fra_compliance'))
     execute_db("""
         INSERT INTO carbon_offset_purchases
             (obligation_id, project_name, registry_reference, quantity_tco2e,
              purchase_date, cost_egp, notes, created_by,
-             fra_project_id, standard, vintage_year, serial_numbers, retired_on)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             fra_project_id, standard, vintage_year, serial_numbers, retired_on, retirement_ref)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     """, (obligation['id'], project, request.form.get('registry_reference') or None,
           qty, pdate, request.form.get('cost_egp', type=float),
           request.form.get('notes') or None, current_user.id,
           request.form.get('fra_project_id') or None, request.form.get('standard') or None,
           request.form.get('vintage_year', type=int), request.form.get('serial_numbers') or None,
-          request.form.get('retired_on') or None))
+          request.form.get('retired_on') or None, (request.form.get('retirement_ref') or '').strip()[:150] or None))
 
     AuditLog.log(current_user.id, 'CREATE', module='carbon',
                  details=f"Offset purchase logged: {qty} tCO2e from {project}")
     flash(_('Certificate purchase logged: %(q)s tCO2e.', q=qty), 'success')
+    return redirect(url_for('carbon.fra_compliance'))
+
+
+def _serial_tokens(text):
+    import re
+    return {t.strip().upper() for t in re.split(r'[,;\s]+', text or '') if len(t.strip()) >= 3}
+
+
+def _serial_clash(serials, registry_reference=None):
+    """A certificate serial (or the same registry reference with the same serials) already recorded."""
+    new = _serial_tokens(serials)
+    if not new:
+        return None
+    for r in query_db("SELECT id, serial_numbers FROM carbon_offset_purchases WHERE serial_numbers IS NOT NULL") or []:
+        same = new & _serial_tokens(r['serial_numbers'])
+        if same:
+            return ', '.join(sorted(same)[:3])
+    return None
+
+
+@carbon_bp.route('/fra/offset/<int:purchase_id>/retire', methods=['POST'])
+@login_required
+@permission_required('carbon', level='edit')
+def fra_offset_retire(purchase_id):
+    """Record that purchased certificates were retired (cancelled) in the registry. The legal obligation is
+    the purchase; retirement is tracked on its own line with the registry reference."""
+    from datetime import date
+    period = _current_period()
+    pu = query_db("""SELECT p.* FROM carbon_offset_purchases p JOIN carbon_offset_obligations o ON o.id = p.obligation_id
+                     WHERE p.id = %s AND o.reporting_period_id = %s AND o.status <> 'CANCELLED'""",
+                  (purchase_id, period['id'] if period else -1), one=True)
+    ref = (request.form.get('retirement_ref') or '').strip()[:150]
+    raw = (request.form.get('retired_on') or '').strip()
+    if not pu or pu['retired_on']:
+        flash(_('Purchase not found or already retired.'), 'warning')
+        return redirect(url_for('carbon.fra_compliance'))
+    try:
+        when = date.fromisoformat(raw)
+    except ValueError:
+        when = None
+    if not ref or not when or when > date.today() or when < pu['purchase_date']:
+        flash(_('Give the retirement date (not before the purchase, not in the future) and the registry retirement reference.'), 'error')
+        return redirect(url_for('carbon.fra_compliance'))
+    execute_db("UPDATE carbon_offset_purchases SET retired_on = %s, retirement_ref = %s WHERE id = %s AND retired_on IS NULL",
+               (when, ref, purchase_id))
+    AuditLog.log(current_user.id, 'UPDATE', module='carbon', item_id=purchase_id,
+                 details=f"Offset certificates retired on {when} (ref {ref})")
+    flash(_('Retirement recorded.'), 'success')
     return redirect(url_for('carbon.fra_compliance'))
 
 
@@ -684,7 +778,10 @@ def fra_report():
 
     # per-category rollup for the annex
     by_cat = {}
+    from carbon.engine import is_reported_separately
     for e in ctx['entries']:
+        if (e.get('basis') or 'location') == 'market' or is_reported_separately(e):
+            continue   # the annex shows the location-based inventory; market and other gases have their own lines
         key = (e['scope'], e['category'])
         by_cat.setdefault(key, {'scope': e['scope'], 'category': e['category'],
                                 'tco2e': 0.0, 'count': 0})

@@ -37,6 +37,12 @@ def N_(s):
     return s
 
 
+def threshold_strict():
+    """True when the carbon-report threshold reads 'exceeds' (parameter carbon.report_threshold_strict)."""
+    v = param('carbon.report_threshold_strict', None)
+    return str(v).strip().lower() in ('true', '1', 't', 'yes') if v not in (None, '') else False
+
+
 class CarbonError(ValueError):
     pass
 
@@ -221,17 +227,36 @@ def publish_factor_version(code, data, user_id, db=None):
                    (eff - timedelta(days=1), code))
     src = base or {}
     rid = db.execute("""INSERT INTO carbon_emission_factors (factor_code, scope, category, ghg_category_no, activity, unit,
-                        factor_kgco2e, source, vintage_year, notes, effective_from, version_label, region, source_url, created_by)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        factor_kgco2e, source, vintage_year, notes, effective_from, version_label, region, source_url, created_by,
+                        gwp_basis, reported_separately, ghg_gas)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                      (code, data.get('scope') or src.get('scope'), data.get('category') or src.get('category'),
                       int(data['ghg_category_no']) if data.get('ghg_category_no') else src.get('ghg_category_no'),
                       data.get('activity') or src.get('activity'), data.get('unit') or src.get('unit'), value,
                       data['source'].strip(), int(data['vintage_year']) if data.get('vintage_year') else eff.year,
                       data.get('notes') or None, eff, data.get('version_label') or str(eff.year),
                       (data.get('region') or src.get('region') or 'EG')[:10], data.get('source_url') or None,
-                      user_id)).fetchone()['id']
+                      user_id, _gwp(data.get('gwp_basis'), src.get('gwp_basis')),
+                      _flag(data, 'reported_separately', src.get('reported_separately')),
+                      (data.get('ghg_gas') or src.get('ghg_gas') or 'CO2')[:20])).fetchone()['id']
     db.commit()
     return rid
+
+
+GWP_BASES = ('AR4', 'AR5', 'AR6', 'n/a')
+
+
+def _gwp(value, inherited=None):
+    v = (value or '').strip() or inherited
+    if v and v not in GWP_BASES:
+        raise CarbonError(N_('GWP basis must be AR4, AR5, AR6 or n/a'))
+    return v or None
+
+
+def _flag(data, key, inherited=None):
+    if key in data or data.get('_form'):
+        return str(data.get(key) or '').lower() in ('1', 'true', 'on', 'yes')
+    return bool(inherited)
 
 
 def factor_for(code, on_date, db=None):
@@ -299,6 +324,8 @@ def entries(period_id, db=None):
 
 
 def has_evidence(e, db=None):
+    if not A.needs_evidence(e):
+        return True
     if e.get('evidence_path'):
         return True
     db = db or get_db()
@@ -328,29 +355,58 @@ def add_entry(period_id, data, user_id, db=None):
     elif helper == 'travel':
         hin = {k: _f(data.get(k)) for k in ('trips', 'distance_km', 'travellers')}
         qty = A.travel_quantity(hin['trips'], hin['distance_km'], hin['travellers'] or 1, bool(data.get('round_trip')))
+    status = data.get('data_status') or 'measured'
+    if status not in A.DATA_STATUSES:
+        raise CarbonError(N_('unknown data status'))
+    if status in A.REASON_STATUSES:
+        if not (data.get('notes') or '').strip():
+            raise CarbonError(N_('write the reason (why this source does not apply, or the boundary decision) in the note'))
+        qty = 0.0
+    elif status == 'zero_documented':
+        if qty:
+            raise CarbonError(N_('"Zero, documented" cannot carry a quantity: choose "Measured" or leave the quantity empty'))
+        qty = 0.0
     if qty is None:
         raise CarbonError(N_('quantity is required'))
     if qty < 0:
         raise CarbonError(N_('quantity cannot be negative'))
-    unit = (data.get('unit') or '').strip() or f['unit']
-    if not A.units_match(unit, f['unit']):
-        raise CarbonError(N_('the unit must match the unit of the chosen factor'))
+    if qty == 0 and status == 'measured':
+        status = 'zero_documented'
+    raw_unit = (data.get('unit') or '').strip() or f['unit']
+    raw_qty = qty
+    qty, unit_err = A.to_factor_unit(qty, raw_unit, f['unit'])
+    if unit_err:
+        raise CarbonError(N_('the unit does not match the factor unit and cannot be converted exactly — enter the quantity in the factor unit'))
+    unit = f['unit']
     site_id = data.get('site_id') or None
     share = _share_for_site(site_id, db, config(db).get('consolidation_approach') or 'operational_control')
     res = A.compute_activity(qty, f, share, unit)
     basis = 'market' if (f['scope'] == 'scope2' and data.get('basis') == 'market') else 'location'
+    if basis == 'market' and qty > 0:
+        # an instrument can never cover more than the metered consumption of that site and month
+        same = [e for e in entries(period_id, db) if e.get('scope') == 'scope2' and str(e.get('site_id') or '') == str(site_id or '')
+                and e.get('activity_month') == month]
+        cov = A.scope2_coverage(same + [{'scope': 'scope2', 'basis': 'market', 'quantity': qty, 'unit': unit,
+                                         'site_id': same[0]['site_id'] if same else site_id, 'activity_month': month}])
+        for g in cov.values():
+            if g['location'] and g['comparable'] and g['covered'] > g['consumed'] + 1e-9:
+                raise CarbonError(N_('the contractual instruments would cover more than the consumption recorded for this site and month'))
     rid = db.execute("""INSERT INTO carbon_activity_entries (reporting_period_id, site_id, scope, category, ghg_category_no, activity,
                         calc_method, quantity, unit, factor_id, tco2e, basis, notes, created_by, activity_month, factor_code,
                         factor_kgco2e_used, factor_source_used, factor_vintage_used, gross_tco2e, boundary_share,
-                        instrument_type, instrument_ref, helper_inputs, updated_at)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        instrument_type, instrument_ref, helper_inputs, updated_at, quantity_raw, unit_raw, data_status,
+                        reported_separately, gwp_basis_used)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                      (period_id, site_id, f['scope'], f['category'], f['ghg_category_no'], f['activity'],
                       helper or 'activity_based', qty, unit, f['id'], res['tco2e'], basis, data.get('notes') or None, user_id,
                       month, f['factor_code'], f['factor_kgco2e'], f['source'], f['vintage_year'], res['gross_tco2e'], share,
                       data.get('instrument_type') or None if basis == 'market' else None,
                       data.get('instrument_ref') or None if basis == 'market' else None,
-                      json.dumps(hin) if hin else None, datetime.now())).fetchone()['id']
+                      json.dumps(hin) if hin else None, datetime.now(), raw_qty, raw_unit, status,
+                      bool(f.get('reported_separately')), f.get('gwp_basis'))).fetchone()['id']
     db.commit()
+    res['converted'] = not A.units_match(raw_unit, unit)
+    res['reported_separately'] = bool(f.get('reported_separately'))
     return rid, res
 
 
@@ -520,10 +576,6 @@ def inventory(period_id, db=None):
     for e in rows:
         e['tco2e'] = float(e['tco2e'] or 0)
     totals = compute_scope_totals(rows)
-    loc, mkt = A.scope2_dual(rows)
-    totals['scope2_location'], totals['scope2_market'] = loc, mkt
-    totals['total_location_based'] = round(totals['scope1'] + loc + totals['scope3'], 3)
-    totals['total_market_based'] = round(totals['scope1'] + mkt + totals['scope3'], 3)
     fin = financed_summary(period_id, db)
     s3 = compute_scope3_breakdown(rows) if 'scope3' in en else {}
     if 'scope3' in en and fin['financed_tco2e']:
@@ -543,10 +595,12 @@ def inventory(period_id, db=None):
         k = (e.get('factor_source_used') or '-', e.get('factor_vintage_used'))
         used[k] = used.get(k, 0) + 1
     off = _safe_rows(db, """SELECT p.* FROM carbon_offset_purchases p JOIN carbon_offset_obligations o ON o.id = p.obligation_id
-                            WHERE o.reporting_period_id = %s""", (period_id,))
+                            WHERE o.reporting_period_id = %s AND o.status <> 'CANCELLED'""", (period_id,))
     return {'period': p, 'cfg': cfg, 'enabled': en, 'entries': rows, 'totals': totals, 'scope3': s3, 'financed': fin,
             'metrics': m, 'intensity': inten, 'operational_tco2e': ops,
             'factors_used': [{'source': k[0], 'vintage': k[1], 'entries': n} for k, n in sorted(used.items(), key=str)],
-            'offsets': A.offsets_view(totals['total_location_based'], sum(float(x['quantity_tco2e'] or 0) for x in off)),
+            'offsets': A.offsets_view(totals['total_location_based'],
+                                      sum(float(x['quantity_tco2e'] or 0) for x in off if x.get('retired_on'))),
+            'offsets_purchased_tco2e': round(sum(float(x['quantity_tco2e'] or 0) for x in off), 3),
             'offset_purchases': off, 'workflow': workflow(period_id, db), 'events': workflow_events(period_id, db),
             'dq': data_quality(period_id, db), 'entities': entities(db), 'sites': sites(db)}

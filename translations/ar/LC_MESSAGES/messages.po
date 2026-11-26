@@ -46680,3 +46680,192 @@ msgstr "يمكن لأي مستخدم على هذه المنصة تسجيل ال�
 #: templates/admin/client_sites/form.html
 msgid "Use for a dedicated instance: users bound to no site sign in on this address too (users of other client sites are still refused)."
 msgstr "للاستخدام مع نسخة مخصصة: المستخدمون غير المرتبطين بموقع يمكنهم تسجيل الدخول من هذا العنوان أيضاً (ويظل مستخدمو مواقع العملاء الأخرى مرفوضين)."
+
+#, python-format
+msgid "Declared Scope 1 + Scope 2 (%(b)s) — basis of the offset obligation"
+msgstr "النطاق 1 + النطاق 2 المفصح عنه (%(b)s) — أساس التزام التعويض"
+
+msgid "Enter the submission date as shown on the regulator receipt."
+msgstr "أدخل تاريخ التقديم كما هو في إيصال الهيئة."
+
+msgid "GWP basis (refrigerants, CH4, N2O…)"
+msgstr "أساس معامل الاحترار GWP (غازات التبريد، الميثان، أكسيد النيتروز…)"
+
+msgid "GWP basis must be AR4, AR5, AR6 or n/a"
+msgstr "أساس GWP يجب أن يكون AR4 أو AR5 أو AR6 أو n/a"
+
+msgid "Gas outside the GHG Protocol basket (e.g. HCFC-22 / R-22): disclose separately, never add to the scope totals"
+msgstr "غاز خارج سلة بروتوكول غازات الاحتباس الحراري (مثل HCFC-22 / R-22): يُفصح عنه منفصلاً ولا يُضاف إلى إجماليات النطاقات"
+
+msgid "Gases disclosed separately (not in the totals)"
+msgstr "غازات مُفصح عنها منفصلة (غير داخلة في الإجماليات)"
+
+msgid "Gases outside the GHG Protocol basket (e.g. HCFC-22), disclosed separately and not in the totals:"
+msgstr "غازات خارج سلة بروتوكول غازات الاحتباس الحراري (مثل HCFC-22)، يُفصح عنها منفصلة وغير داخلة في الإجماليات:"
+
+msgid "Gases outside the GHG Protocol basket (e.g. HCFC-22), disclosed separately and not included in the totals above"
+msgstr "غازات خارج سلة بروتوكول غازات الاحتباس الحراري (مثل HCFC-22)، يُفصح عنها منفصلة وغير داخلة في الإجماليات أعلاه"
+
+msgid "Give the registry retirement reference together with the retirement date."
+msgstr "أدخل مرجع الإلغاء في السجل مع تاريخ الإلغاء."
+
+msgid "Give the retirement date (not before the purchase, not in the future) and the registry retirement reference."
+msgstr "أدخل تاريخ الإلغاء (ليس قبل الشراء ولا في المستقبل) ومرجع الإلغاء في السجل."
+
+#, python-format
+msgid "It is created automatically when the report status is moved to Submitted: %(p)s per cent of the declared Scope 1 + Scope 2 total, bought within %(d)s days of the date the report reached the regulator. Certificates are bought through the climate-project registry named by the regulator; their retirement is recorded separately."
+msgstr "يُنشأ تلقائياً عند نقل حالة التقرير إلى «تم التقديم»: %(p)s بالمائة من إجمالي النطاقين 1 و2 المفصح عنه، يتم شراؤها خلال %(d)s يوماً من تاريخ موافاة الهيئة بالتقرير. تُشترى الشهادات من خلال سجل مشروعات المناخ الذي تحدده الهيئة، ويُسجَّل إلغاؤها منفصلاً."
+
+msgid "Market-based (contracts)"
+msgstr "طريقة السوق (العقود)"
+
+msgid "Market-based (contractual instruments; uncovered consumption at the grid factor)"
+msgstr "طريقة السوق (أدوات تعاقدية؛ الاستهلاك غير المغطى بمعامل الشبكة)"
+
+msgid "Measured (bill / meter)"
+msgstr "مُقاس (فاتورة / عداد)"
+
+msgid "Needs data: enter both issued capital and net equity"
+msgstr "تحتاج بيانات: أدخل رأس المال المصدر وصافي حقوق الملكية"
+
+msgid "Not applicable here"
+msgstr "غير منطبق هنا"
+
+msgid "Other gases"
+msgstr "غازات أخرى"
+
+msgid "Outside the GHG Protocol basket: disclosed separately, not in the totals"
+msgstr "خارج سلة بروتوكول غازات الاحتباس الحراري: يُفصح عنه منفصلاً وغير داخل في الإجماليات"
+
+msgid "Outside the boundary"
+msgstr "خارج حدود الجرد"
+
+msgid "Purchase not found or already retired."
+msgstr "الشراء غير موجود أو تم إلغاؤه بالفعل."
+
+msgid "Quantity (as on the bill)"
+msgstr "الكمية (كما في الفاتورة)"
+
+msgid "Record retirement"
+msgstr "تسجيل الإلغاء"
+
+msgid "Record the regulator receipt number: it proves the date the offset window started."
+msgstr "سجّل رقم إيصال الهيئة: فهو يثبت تاريخ بدء مهلة التعويض."
+
+msgid "Regulator receipt no."
+msgstr "رقم إيصال الهيئة"
+
+#, python-format
+msgid "Report submitted on %(s)s. Offset obligation: %(req)s tCO2e (%(pct)s%% of %(t)s tCO2e, Scope 1 + Scope 2, %(b)s), purchase by %(d)s."
+msgstr "تم تقديم التقرير في %(s)s. التزام التعويض: %(req)s طن مكافئ CO2 (%(pct)s%% من %(t)s طن، النطاق 1 + النطاق 2، %(b)s)، والشراء قبل %(d)s."
+
+msgid "Retired in the registry"
+msgstr "المُلغاة في السجل"
+
+msgid "Retirement recorded."
+msgstr "تم تسجيل الإلغاء."
+
+msgid "Retirement ref."
+msgstr "مرجع الإلغاء"
+
+#, python-format
+msgid "Scope 1 + Scope 2 (%(b)s): the total the regulator report declares and the offset is based on."
+msgstr "النطاق 1 + النطاق 2 (%(b)s): الإجمالي الذي يُفصح عنه تقرير الهيئة ويُحسب عليه التعويض."
+
+#, python-format
+msgid "Scope 1 + Scope 2, %(b)s"
+msgstr "النطاق 1 + النطاق 2، %(b)s"
+
+msgid "Scope 2 (market):"
+msgstr "النطاق 2 (طريقة السوق):"
+
+msgid "Scope 2 basis in the report"
+msgstr "أساس النطاق 2 في التقرير"
+
+msgid "Scope 2 location-based"
+msgstr "النطاق 2 بطريقة الموقع"
+
+msgid "Scope 2 market-based (contracts; uncovered consumption at the grid factor)"
+msgstr "النطاق 2 بطريقة السوق (العقود؛ الاستهلاك غير المغطى بمعامل الشبكة)"
+
+msgid "Still to buy:"
+msgstr "المتبقي شراؤه:"
+
+msgid "Submitted to the regulator on"
+msgstr "تاريخ موافاة الهيئة"
+
+msgid "The quantity must be positive."
+msgstr "يجب أن تكون الكمية موجبة."
+
+msgid "The quantity was converted to the factor unit; the value and unit from the bill are kept with the entry."
+msgstr "تم تحويل الكمية إلى وحدة المعامل، مع حفظ القيمة والوحدة الواردة في الفاتورة مع القيد."
+
+#, python-format
+msgid "The submission date cannot be before the verification date (%(d)s)."
+msgstr "لا يمكن أن يسبق تاريخ التقديم تاريخ التحقق (%(d)s)."
+
+msgid "The submission date cannot be in the future."
+msgstr "لا يمكن أن يكون تاريخ التقديم في المستقبل."
+
+#, python-format
+msgid "These certificates are already recorded (%(c)s): a unit can be counted only once."
+msgstr "هذه الشهادات مسجلة بالفعل (%(c)s): لا تُحتسب الوحدة إلا مرة واحدة."
+
+msgid "This gas is outside the GHG Protocol basket (e.g. HCFC-22): it is disclosed separately and not added to the scope totals."
+msgstr "هذا الغاز خارج سلة بروتوكول غازات الاحتباس الحراري (مثل HCFC-22): يُفصح عنه منفصلاً ولا يُضاف إلى إجماليات النطاقات."
+
+msgid "Unit: write it as on the bill (for example MWh against a kWh factor, or tonnes against kg): it is converted exactly and both values are kept. Units that do not convert exactly (litres against m3 of gas) are refused. \"Zero, documented\" needs the bill showing zero; \"Not applicable\" and \"Outside the boundary\" need the reason in the note."
+msgstr "الوحدة: اكتبها كما في الفاتورة (مثلاً ميجاوات ساعة مقابل معامل بالكيلووات ساعة، أو طن مقابل كجم): يتم التحويل بدقة وتُحفظ القيمتان. الوحدات التي لا تتحول بدقة (لتر مقابل متر مكعب غاز) تُرفض. «صفر موثّق» يحتاج فاتورة تُظهر الصفر؛ «غير منطبق» و«خارج حدود الجرد» يحتاجان السبب في الملاحظة."
+
+#, python-format
+msgid "Upon submission of this report, the company will purchase certified emission-reduction certificates equal to %(p)s per cent of the declared Scope 1 + Scope 2 emissions (%(est)s tCO2e estimated) through the FRA Climate Project Registry within %(d)s days."
+msgstr "عند تقديم هذا التقرير ستقوم الشركة بشراء شهادات خفض انبعاثات معتمدة تعادل %(p)s بالمائة من انبعاثات النطاقين 1 و2 المفصح عنها (%(est)s طن مكافئ CO2 تقديرياً) من خلال سجل مشروعات المناخ لدى الهيئة خلال %(d)s يوماً."
+
+msgid "Use one GWP set for the whole inventory (the national grid report uses AR5). Mixing AR4, AR5 and AR6 values makes refrigerant figures inconsistent."
+msgstr "استخدم مجموعة GWP واحدة للجرد كله (تقرير الشبكة القومية يستخدم AR5). خلط قيم AR4 وAR5 وAR6 يجعل أرقام غازات التبريد غير متسقة."
+
+msgid "What the record shows"
+msgstr "ما يُظهره المستند"
+
+msgid "When moving to Submitted: the date the report reached the regulator and its receipt start the offset window; state the Scope 2 basis used in the submitted report."
+msgstr "عند النقل إلى «تم التقديم»: تاريخ موافاة الهيئة بالتقرير وإيصاله يبدأ به احتساب مهلة التعويض؛ حدد أساس النطاق 2 المستخدم في التقرير المقدَّم."
+
+msgid "Zero, documented"
+msgstr "صفر موثّق"
+
+#, python-format
+msgid "above EGP %(v)s"
+msgstr "أكثر من %(v)s جنيه"
+
+msgid "bill:"
+msgstr "الفاتورة:"
+
+msgid "location-based"
+msgstr "بطريقة الموقع"
+
+msgid "market-based"
+msgstr "بطريقة السوق"
+
+msgid "receipt"
+msgstr "إيصال"
+
+msgid "reported separately"
+msgstr "يُفصح عنه منفصلاً"
+
+msgid "separate"
+msgstr "منفصل"
+
+msgid "the contractual instruments would cover more than the consumption recorded for this site and month"
+msgstr "الأدوات التعاقدية ستغطي أكثر من الاستهلاك المسجل لهذا الموقع وهذا الشهر"
+
+msgid "the unit does not match the factor unit and cannot be converted exactly — enter the quantity in the factor unit"
+msgstr "الوحدة لا تطابق وحدة المعامل ولا يمكن تحويلها بدقة — أدخل الكمية بوحدة المعامل"
+
+msgid "\"Zero, documented\" cannot carry a quantity: choose \"Measured\" or leave the quantity empty"
+msgstr "«صفر موثّق» لا يحمل كمية: اختر «مُقاس» أو اترك الكمية فارغة"
+
+msgid "unknown data status"
+msgstr "حالة بيانات غير معروفة"
+
+msgid "write the reason (why this source does not apply, or the boundary decision) in the note"
+msgstr "اكتب السبب (لماذا لا ينطبق هذا المصدر، أو قرار الحدود) في الملاحظة"

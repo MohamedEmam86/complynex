@@ -79,28 +79,128 @@ def compute_entry_emissions(quantity, factor_kgco2e):
     return round((float(quantity) * float(factor_kgco2e)) / 1000.0, 6)
 
 
-def compute_scope_totals(entries):
-    """entries: iterable of dict-like rows with 'scope' and 'tco2e'.
-    Returns {'scope1': x, 'scope2': y, 'scope3': z, 'total': x+y+z}, plus a
-    scope2 location/market split when a 'basis' key is present."""
-    totals = defaultdict(float)
-    scope2_location = 0.0
-    scope2_market = 0.0
+# ---------------------------------------------------------------------------
+# Units: an entry may be recorded in the unit printed on the bill and is
+# converted to the factor's unit. Only exact conversions inside one physical
+# dimension are made; anything else (litres of fuel against a factor per m3
+# of gas, km against passenger-km) is refused, never guessed.
+# ---------------------------------------------------------------------------
+
+_UNIT_ALIASES = {
+    'liter': 'litre', 'liters': 'litre', 'litres': 'litre', 'l': 'litre', 'lt': 'litre',
+    'm³': 'm3', 'cubicmetre': 'm3', 'cubicmeter': 'm3',
+    'kilowatt-hour': 'kwh', 'kilowatthour': 'kwh', 'megawatt-hour': 'mwh', 'megawatthour': 'mwh',
+    'tonne': 't', 'tonnes': 't', 'metricton': 't', 'kilogram': 'kg', 'kgs': 'kg',
+    'kilometre': 'km', 'kilometer': 'km', 'kms': 'km',
+}
+
+_DIMENSIONS = {
+    'energy': {'wh': 0.001, 'kwh': 1.0, 'mwh': 1000.0, 'gwh': 1_000_000.0, 'mj': 1 / 3.6, 'gj': 1000 / 3.6},
+    'mass': {'g': 0.001, 'kg': 1.0, 't': 1000.0},
+    'distance': {'m': 0.001, 'km': 1.0, 'mile': 1.609344, 'miles': 1.609344},
+}
+
+
+def norm_unit(u):
+    k = (u or '').strip().lower().replace(' ', '').replace('³', '3').replace('_', '')
+    return _UNIT_ALIASES.get(k, k)
+
+
+def _dimension(u):
+    for dim, table in _DIMENSIONS.items():
+        if u in table:
+            return dim, table[u]
+    return None, None
+
+
+def convert_quantity(quantity, from_unit, to_unit):
+    """quantity in from_unit expressed in to_unit, or None when no exact conversion exists."""
+    if quantity is None:
+        return None
+    a, b = norm_unit(from_unit), norm_unit(to_unit)
+    if a == b:
+        return float(quantity)
+    da, fa = _dimension(a)
+    db_, fb = _dimension(b)
+    if da is None or da != db_:
+        return None
+    return float(quantity) * fa / fb
+
+
+def to_kwh(quantity, unit):
+    return convert_quantity(quantity, unit, 'kwh')
+
+
+# ---------------------------------------------------------------------------
+# Scope 2 dual reporting
+# ---------------------------------------------------------------------------
+
+def scope2_location_market(entries):
+    """GHG Protocol Scope 2 dual reporting, per site and month.
+
+    Consumption is recorded once with the grid factor (basis 'location'). A contractual
+    instrument (basis 'market') covers part or all of that consumption. Market-based =
+    instrument entries + the UNCOVERED share of the location-based figure (grid factor as
+    fallback). Coverage is measured in kWh, so 30 MWh of certificates on 100 MWh of
+    consumption leaves 70% of the grid figure in the market-based total.
+    Returns (location_tco2e, market_tco2e) unrounded."""
+    groups = {}
     for e in entries:
-        scope = e['scope']
-        tco2e = float(e['tco2e'] or 0.0)   # NUMERIC or float column
-        totals[scope] += tco2e
-        if scope == 'scope2':
-            if (e.get('basis') or 'location') == 'market':
-                scope2_market += tco2e
+        if e.get('scope') != 'scope2':
+            continue
+        g = groups.setdefault((e.get('site_id'), e.get('activity_month')),
+                              {'lt': 0.0, 'lq': 0.0, 'mt': 0.0, 'mq': 0.0, 'market': False, 'qty_ok': True})
+        t = float(e.get('tco2e') or 0)
+        q = to_kwh(e.get('quantity'), e.get('unit'))
+        if (e.get('basis') or 'location') == 'market':
+            g['market'] = True
+            g['mt'] += t
+            if q is None:
+                g['qty_ok'] = False
             else:
-                scope2_location += tco2e
+                g['mq'] += q
+        else:
+            g['lt'] += t
+            if q is None:
+                g['qty_ok'] = False
+            else:
+                g['lq'] += q
+    # TODO(compliance-review): the Scope 2 Guidance prefers a residual-mix factor for uncovered consumption
+    # where one is published; none is published for Egypt, so the grid average is the fallback.
+    loc = sum(g['lt'] for g in groups.values())
+    mkt = 0.0
+    for g in groups.values():
+        if not g['market']:
+            mkt += g['lt']
+        elif g['qty_ok'] and g['lq'] > 0:
+            uncovered = max(0.0, 1.0 - g['mq'] / g['lq'])
+            mkt += g['mt'] + g['lt'] * uncovered
+        else:
+            mkt += g['mt']   # quantities not comparable: the data-quality check reports it
+    return loc, mkt
 
+
+def is_reported_separately(e):
+    return bool(e.get('reported_separately')) or (e.get('data_status') or 'measured') == 'out_of_boundary'
+
+
+def compute_scope_totals(entries):
+    """entries: iterable of dict-like rows with 'scope' and 'tco2e' (and, for Scope 2,
+    'basis', 'site_id', 'activity_month', 'quantity', 'unit').
+
+    Gases outside the GHG Protocol / Kyoto basket (e.g. HCFC-22 / R-22) are disclosed
+    separately and never added to the scope totals."""
+    rows = [e for e in entries if not is_reported_separately(e)]
+    separate = [e for e in entries if is_reported_separately(e)]
+    totals = defaultdict(float)
+    for e in rows:
+        if e['scope'] != 'scope2':
+            totals[e['scope']] += float(e['tco2e'] or 0.0)
+    loc, mkt = scope2_location_market(rows)
     scope1 = round(totals.get('scope1', 0.0), 3)
-    scope2_loc = round(scope2_location, 3)
-    scope2_mkt = round(scope2_market, 3)
+    scope2_loc = round(loc, 3)
+    scope2_mkt = round(mkt, 3)
     scope3 = round(totals.get('scope3', 0.0), 3)
-
     return {
         'scope1': scope1,
         'scope2_location': scope2_loc,
@@ -108,7 +208,35 @@ def compute_scope_totals(entries):
         'scope3': scope3,
         'total_location_based': round(scope1 + scope2_loc + scope3, 3),
         'total_market_based': round(scope1 + scope2_mkt + scope3, 3),
+        'separately_reported_tco2e': round(sum(float(e['tco2e'] or 0) for e in separate
+                                               if (e.get('data_status') or 'measured') != 'out_of_boundary'), 3),
+        'separately_reported_count': len([e for e in separate if (e.get('data_status') or 'measured') != 'out_of_boundary']),
     }
+
+
+def regulator_declared_total(totals, scope2_basis='location'):
+    """The Scope 1 + Scope 2 total a Scope-1-and-2 regulatory report declares (e.g. FRA
+    Decision 36/2026), on the Scope 2 basis stated in that report. Scope 3 never counts."""
+    s2 = totals['scope2_market'] if scope2_basis == 'market' else totals['scope2_location']
+    return round(float(totals['scope1']) + float(s2), 3)
+
+
+def threshold_status(values, threshold, strict=True):
+    """Applicability test 'issued capital OR net equity exceeds the threshold'.
+
+    True when any known value passes; False only when every value is known and none
+    passes; None ('needs data') when the known values do not pass and one is missing.
+    strict=True means 'exceeds' (FRA Decision 36/2026 art. 1: يزيد على); False means
+    'equal or more'."""
+    if threshold in (None, ''):
+        return False
+    th = float(threshold)
+    known = [float(v) for v in values if v not in (None, '')]   # zero or negative equity is a known value
+    if any((v > th) if strict else (v >= th) for v in known):
+        return True
+    if len(known) < len(values):
+        return None
+    return False
 
 
 def compute_scope3_breakdown(entries):

@@ -184,8 +184,9 @@ def regulator_applicability(cfg):
     threshold = S.param('carbon.report_threshold_egp')
     if threshold in (None, ''):
         return False, False
-    basis = max(float(cfg.get('issued_capital_egp') or 0), float(cfg.get('net_equity_egp') or 0))
-    applies = None if basis <= 0 else basis >= float(threshold)
+    from .engine import threshold_status
+    applies = threshold_status([cfg.get('issued_capital_egp'), cfg.get('net_equity_egp')], threshold,
+                               strict=S.threshold_strict())
     pct = S.param('carbon.offset_pct')
     offsets = False if applies is False or pct in (None, '') or float(pct) <= 0 else applies
     return applies, offsets

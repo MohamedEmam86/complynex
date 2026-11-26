@@ -66,8 +66,9 @@
         {% for k, label, th in [('esg_107', _('ESG disclosure report'), applicability.thresholds.esg), ('tcfd_108', _('TCFD climate disclosures'), applicability.thresholds.tcfd),
                                 ('carbon_36', _('Carbon footprint report and offset obligation'), applicability.thresholds.carbon)] %}
         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-          <span>{{ label }}<div class="small text-muted">{{ _('from EGP %(v)s', v='{:,.0f}'.format(th|float)) }}</div></span>
-          <span class="badge bg-{{ 'danger' if applicability[k] else 'secondary' }}">{{ _('OBLIGATED') if applicability[k] else _('Not obligated') }}</span>
+          <span>{{ label }}<div class="small text-muted">{{ (_('above EGP %(v)s', v='{:,.0f}'.format(th|float)) if k == 'carbon_36' and applicability.carbon_strict else _('from EGP %(v)s', v='{:,.0f}'.format(th|float))) }}</div></span>
+          {% if applicability[k] is none %}<span class="badge bg-warning text-dark">{{ _('Needs data: enter both issued capital and net equity') }}</span>
+          {% else %}<span class="badge bg-{{ 'danger' if applicability[k] else 'secondary' }}">{{ _('OBLIGATED') if applicability[k] else _('Not obligated') }}</span>{% endif %}
         </li>
         {% endfor %}
       </ul>

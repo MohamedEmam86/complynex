@@ -18,7 +18,7 @@
       <th class="text-end">{{ cx.term('factor', _('kgCO2e per unit')) }}</th><th>{{ _('Source') }} · {{ cx.term('vintage') }}</th><th class="text-end">{{ cx.term('version', _('Versions')) }}</th></tr></thead><tbody>
     {% for c, v in codes.items() %}{% set f = v[-1] %}<tr class="{{ 'table-active' if c == sel }}"><td><a href="{{ url_for('carbon.factor_versions', code=c, scope=scope) }}">{{ c }}</a></td>
       <td>{{ cx.scope_tag(f.scope) }}</td><td>{{ f.activity_ar if get_locale()|string == 'ar' and f.activity_ar else f.activity }}{% if f.ghg_category_no %} <span class="text-muted">({{ _('Cat.') }} {{ f.ghg_category_no }})</span>{% endif %}</td>
-      <td class="text-end">{{ f.factor_kgco2e }} / {{ f.unit }}{% if f.effective_to %} <span class="badge bg-light text-muted border">{{ _('closed') }}</span>{% endif %}</td>
+      <td class="text-end">{{ f.factor_kgco2e }} / {{ f.unit }}{% if f.gwp_basis %} <span class="badge bg-light text-muted border">{{ f.gwp_basis }}</span>{% endif %}{% if f.reported_separately %} <span class="badge bg-info text-dark">{{ _('separate') }}</span>{% endif %}{% if f.effective_to %} <span class="badge bg-light text-muted border">{{ _('closed') }}</span>{% endif %}</td>
       <td><span class="ecx-badge-source">{{ f.source or '-' }} · {{ f.vintage_year or '-' }}</span></td><td class="text-end">{{ v|length }}</td></tr>
     {% else %}<tr><td colspan="6">{{ cx.empty('bi-database', _('No emission factor yet.'), _('EG_GRID_ELEC — Scope 2 — grid electricity — kWh — value and source from the national grid publication'), none) }}</td></tr>{% endfor %}</tbody></table></div></div></div>
   <div class="col-lg-6">
@@ -33,6 +33,10 @@
       <div class="col-md-3"><label class="form-label mb-0">{{ _('Vintage') }}</label><input name="vintage_year" type="number" class="form-control form-control-sm"></div>
       <div class="col-md-3"><label class="form-label mb-0">{{ _('Version label') }}</label><input name="version_label" class="form-control form-control-sm"></div>
       <div class="col-md-12"><label class="form-label mb-0">{{ _('Source link') }}</label><input name="source_url" class="form-control form-control-sm"></div>
+      {% set cur = versions[-1] if (sel and versions) else none %}<input type="hidden" name="_form" value="1">
+      <div class="col-md-4"><label class="form-label mb-0">{{ _('GWP basis (refrigerants, CH4, N2O…)') }}</label><select name="gwp_basis" class="form-select form-select-sm"><option value="">-</option>{% for g in ['AR4', 'AR5', 'AR6', 'n/a'] %}<option value="{{ g }}" {% if cur and cur.gwp_basis == g %}selected{% endif %}>{{ g }}</option>{% endfor %}</select></div>
+      <div class="col-md-8 form-check mt-4 ps-4"><input type="checkbox" class="form-check-input" name="reported_separately" value="1" id="fv-sep" {% if cur and cur.reported_separately %}checked{% endif %}><label class="form-check-label" for="fv-sep">{{ _('Gas outside the GHG Protocol basket (e.g. HCFC-22 / R-22): disclose separately, never add to the scope totals') }}</label></div>
+      <div class="col-12 text-muted">{{ _('Use one GWP set for the whole inventory (the national grid report uses AR5). Mixing AR4, AR5 and AR6 values makes refrigerant figures inconsistent.') }}</div>
       {% if not sel %}<div class="col-md-3"><select name="scope" class="form-select form-select-sm"><option value="scope1">{{ _('Scope 1') }}</option><option value="scope2">{{ _('Scope 2') }}</option><option value="scope3">{{ _('Scope 3') }}</option></select></div>
       <div class="col-md-3"><input name="category" class="form-control form-control-sm" placeholder="{{ _('Category') }}"></div>
       <div class="col-md-2"><input name="ghg_category_no" type="number" min="1" max="15" class="form-control form-control-sm" placeholder="{{ _('Cat. no') }}"></div>

@@ -29,6 +29,11 @@ def category_label(c):
 
 
 def _t(e):
+    """Charts show the location-based inventory: market-based lines and gases disclosed separately
+    (e.g. HCFC-22) never add to the bars, so a chart always agrees with the totals next to it."""
+    from .engine import is_reported_separately
+    if (e.get('scope') == 'scope2' and (e.get('basis') or 'location') == 'market') or is_reported_separately(e):
+        return 0.0
     try:
         return float(e.get('tco2e') or 0)
     except (TypeError, ValueError):
