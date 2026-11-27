@@ -18,7 +18,7 @@
 <div dir="{{ 'rtl' if get_locale() == 'ar' else 'ltr' }}">
 
 <div class="no-print d-flex justify-content-between align-items-center mb-3">
-  <a href="{{ url_for('carbon.fra_compliance') }}" class="btn btn-secondary btn-sm">&larr; {{ _('Back') }}</a>
+  <a href="{{ url_for('carbon.fra_compliance', period=period.id if period else None) }}" class="btn btn-secondary btn-sm">&larr; {{ _('Back') }}</a>
   {% if readiness.total and (readiness.reviewed_pct < 100 or readiness.evidence_pct < 100) %}
   <span class="alert alert-warning py-1 px-3 mb-0 small">
     {{ _('Completeness: %(r)s%% reviewed, %(e)s%% with evidence — the verifier may query unreviewed or unevidenced entries.', r=readiness.reviewed_pct, e=readiness.evidence_pct) }}

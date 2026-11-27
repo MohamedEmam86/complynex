@@ -28,7 +28,7 @@
   <div class="ecx-card p-4 mb-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
       <h5 class="mb-0">{{ _('Report lifecycle') }}</h5>
-      <a class="btn btn-outline-success btn-sm" href="{{ url_for('carbon.fra_report') }}" target="_blank">
+      <a class="btn btn-outline-success btn-sm" href="{{ url_for('carbon.fra_report', period=period.id) }}" target="_blank">
         <i class="bi bi-file-earmark-text me-1"></i>{{ _('Generate FRA Report (print / save PDF)') }}
       </a>
     </div>
@@ -49,7 +49,7 @@
     </div>
 
     {% if current_user.can_edit('carbon') %}
-    <form method="POST" action="{{ url_for('carbon.fra_status') }}" class="row g-2 align-items-end">
+    <form method="POST" action="{{ url_for('carbon.fra_status', period=period.id) }}" class="row g-2 align-items-end">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
       <div class="col-md-2">
         <label class="form-label small">{{ _('Move to status') }}</label>
@@ -207,7 +207,7 @@
               <td>{{ pu.quantity_tco2e }}</td><td>{{ pu.purchase_date }}</td>
               <td>{% if pu.retired_on %}{{ pu.retired_on }}{% if pu.retirement_ref %}<div class="small text-muted">{{ pu.retirement_ref }}</div>{% endif %}
                 {% else %}<span class="badge bg-warning text-dark">{{ _('not retired') }}</span>
-                  {% if current_user.can_edit('carbon') %}<form method="POST" action="{{ url_for('carbon.fra_offset_retire', purchase_id=pu.id) }}" class="d-flex flex-wrap gap-1 mt-1">
+                  {% if current_user.can_edit('carbon') %}<form method="POST" action="{{ url_for('carbon.fra_offset_retire', purchase_id=pu.id, period=period.id) }}" class="d-flex flex-wrap gap-1 mt-1">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <input type="date" name="retired_on" class="form-control form-control-sm" style="width:9rem" required aria-label="{{ _('Retired on') }}">
                     <input name="retirement_ref" class="form-control form-control-sm" style="width:9rem" placeholder="{{ _('Retirement ref.') }}" required aria-label="{{ _('Retirement ref.') }}">
@@ -222,7 +222,7 @@
       {% endif %}
 
       {% if current_user.can_edit('carbon') and obligation.status != 'FULFILLED' %}
-      <form method="POST" action="{{ url_for('carbon.fra_offset_purchase') }}" class="row g-2 align-items-end">
+      <form method="POST" action="{{ url_for('carbon.fra_offset_purchase', period=period.id) }}" class="row g-2 align-items-end">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
         <div class="col-md-3">
           <label class="form-label small">{{ _('Project name (FRA registry)') }}</label>

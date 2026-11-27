@@ -54,7 +54,23 @@ def _save_evidence(file, entity_id):
     return f"uploads/{rel_dir}/{filename}"
 
 
+def _requested_period_id():
+    """The period the page was opened for (?period=<id> or a hidden form field), if any."""
+    try:
+        return request.values.get('period', type=int)
+    except RuntimeError:  # outside a request
+        return None
+
+
 def _current_period():
+    """The period asked for with ?period=<id> when it exists; otherwise the latest open period.
+    Two periods can share a start date (e.g. a demo quarter inside the financial year), so pages that
+    act on a period must always name it rather than rely on the default."""
+    pid = _requested_period_id()
+    if pid:
+        row = query_db("SELECT * FROM esg_reporting_periods WHERE id = %s", (pid,), one=True)
+        if row:
+            return row
     row = query_db(
         "SELECT * FROM esg_reporting_periods WHERE status = 'open' ORDER BY start_date DESC LIMIT 1",
         one=True,
@@ -555,12 +571,12 @@ def fra_status():
     period = _current_period()
     if not period:
         flash(_('No reporting period exists.'), 'warning')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     new_status = request.form.get('fra_status')
     if new_status not in FRA_STATUSES:
         flash(_('Invalid status.'), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     verifier_name = (request.form.get('verifier_name') or '').strip() or None
     verifier_contact = request.form.get('verifier_contact') or None
@@ -572,10 +588,10 @@ def fra_status():
         from carbon.service import workflow
         if (workflow(period['id']) or {}).get('status') != 'approved':
             flash(_('Approve the emissions inventory (workflow) before marking the report %(s)s.', s=_(new_status)), 'error')
-            return redirect(url_for('carbon.fra_compliance'))
+            return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
         if not (verifier_name or period.get('verifier_name')):
             flash(_('Name the independent verifier before marking the report %(s)s.', s=_(new_status)), 'error')
-            return redirect(url_for('carbon.fra_compliance'))
+            return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     # Submission: the legal clock (offset purchase window) runs from the date the report reached the
     # regulator (FRA Decision 36/2026 art. 2: "من تاريخ موافاة الهيئة"), entered here with its receipt.
@@ -588,13 +604,13 @@ def fra_status():
             submitted_on = date.fromisoformat(raw)   # required: it starts the legal offset window
         except ValueError:
             flash(_('Enter the submission date as shown on the regulator receipt.'), 'error')
-            return redirect(url_for('carbon.fra_compliance'))
+            return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
         if submitted_on > date.today():
             flash(_('The submission date cannot be in the future.'), 'error')
-            return redirect(url_for('carbon.fra_compliance'))
+            return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
         if period.get('certified_at') and submitted_on < period['certified_at']:
             flash(_('The submission date cannot be before the verification date (%(d)s).', d=period['certified_at']), 'error')
-            return redirect(url_for('carbon.fra_compliance'))
+            return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     sets = ["fra_status = %s"]
     params = [new_status]
@@ -671,7 +687,7 @@ def fra_status():
     AuditLog.log(current_user.id, 'UPDATE', module='carbon',
                  details=f"FRA report status -> {new_status} (period {period['label']})")
     flash(_('FRA status updated to %(s)s.', s=new_status), 'success')
-    return redirect(url_for('carbon.fra_compliance'))
+    return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
 
 @carbon_bp.route('/fra/offset/purchase', methods=['POST'])
@@ -683,25 +699,25 @@ def fra_offset_purchase():
                           "AND status <> 'CANCELLED'", (period['id'],), one=True) if period else None
     if not obligation:
         flash(_('No open offset obligation - submit the FRA report first.'), 'warning')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     project = request.form.get('project_name')
     qty = request.form.get('quantity_tco2e', type=float)
     pdate = request.form.get('purchase_date')
     if not project or not qty or not pdate:
         flash(_('Project name, quantity and purchase date are required.'), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
     if qty <= 0:
         flash(_('The quantity must be positive.'), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
     clash = _serial_clash(request.form.get('serial_numbers'), request.form.get('registry_reference'))
     if clash:
         flash(_('These certificates are already recorded (%(c)s): a unit can be counted only once.', c=clash), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
     if request.form.get('retired_on') and not (request.form.get('retirement_ref') or '').strip():
         flash(_('Give the registry retirement reference together with the retirement date.'), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
     execute_db("""
         INSERT INTO carbon_offset_purchases
             (obligation_id, project_name, registry_reference, quantity_tco2e,
@@ -718,7 +734,7 @@ def fra_offset_purchase():
     AuditLog.log(current_user.id, 'CREATE', module='carbon',
                  details=f"Offset purchase logged: {qty} tCO2e from {project}")
     flash(_('Certificate purchase logged: %(q)s tCO2e.', q=qty), 'success')
-    return redirect(url_for('carbon.fra_compliance'))
+    return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
 
 def _serial_tokens(text):
@@ -753,20 +769,20 @@ def fra_offset_retire(purchase_id):
     raw = (request.form.get('retired_on') or '').strip()
     if not pu or pu['retired_on']:
         flash(_('Purchase not found or already retired.'), 'warning')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
     try:
         when = date.fromisoformat(raw)
     except ValueError:
         when = None
     if not ref or not when or when > date.today() or when < pu['purchase_date']:
         flash(_('Give the retirement date (not before the purchase, not in the future) and the registry retirement reference.'), 'error')
-        return redirect(url_for('carbon.fra_compliance'))
+        return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
     execute_db("UPDATE carbon_offset_purchases SET retired_on = %s, retirement_ref = %s WHERE id = %s AND retired_on IS NULL",
                (when, ref, purchase_id))
     AuditLog.log(current_user.id, 'UPDATE', module='carbon', item_id=purchase_id,
                  details=f"Offset certificates retired on {when} (ref {ref})")
     flash(_('Retirement recorded.'), 'success')
-    return redirect(url_for('carbon.fra_compliance'))
+    return redirect(url_for('carbon.fra_compliance', period=_requested_period_id()))
 
 
 @carbon_bp.route('/fra/report')
