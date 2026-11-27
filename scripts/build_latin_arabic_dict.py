@@ -10,7 +10,9 @@ its transliterations). Output: screening/data/latin_arabic_dict.json
 Only single name ELEMENTS are stored (counts per element pair), never full
 names. Rebuilt weekly so new list data keeps improving it — but the rebuilt
 file is published only when it scores no worse than the live dictionary on
-the names Gold Set (--no-gate skips that check).
+the names Gold Set (--no-gate skips that check). Learned pairs are never
+forgotten and the first spelling of an element changes only on a clear lead
+(stabilise(); --no-memory builds from this week's lists alone).
 """
 import collections
 import json
@@ -77,18 +79,61 @@ def main():
         for al in _as_list(aliases)[:30]:
             if al and not is_arabic(al):
                 learn(ar, al, 1)
-    out = {}
-    for lat, c in pairs.items():
-        total = sum(c.values())
-        top = [[a, k] for a, k in c.most_common(6) if k >= 2 and k / total >= 0.03]
-        if top:
-            out[lat] = top
+    live = _read_json(OUT) if '--no-memory' not in sys.argv else {}
+    out = stabilise(pairs, live)
+    kept = sum(1 for k in live if k in out and k not in pairs)
+    print(f'elements learned from the lists: {len(pairs):,}  kept from the live dictionary only: {kept:,}')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     cand = OUT + '.candidate'
     with open(cand, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False)
     print(f'records read: {n:,}  latin elements learned: {len(out):,}  -> candidate {cand}')
-    publish(cand, gated='--no-gate' not in sys.argv)
+    publish(cand, gated='--no-gate' not in sys.argv, dry='--dry-run' in sys.argv)
+
+
+LEAD_MARGIN = 1.2      # a new first spelling must beat the current first one by 20 % ...
+LEAD_MIN_GAP = 3       # ... and by at least 3 observations, otherwise the current order stays
+
+
+def stabilise(pairs, live):
+    """Dictionary entries from this week's counts, made stable against small changes in the lists.
+
+    1. Memory: a spelling pair learned before is never forgotten or weakened because a record left the lists
+       (a delisted person does not make a transliteration wrong): its count is the larger of the live count and
+       this week's count. New pairs and higher counts are taken as they come.
+    2. Stable order: the matcher uses the FIRST Arabic form of a Latin element when it writes a name in Arabic.
+       A tie or a small lead must not swap it (26 Nov 2026: one extra record turned Gana -> جانا 5 / جني 4 into
+       5 / 5, the sort put جني first and four Gold Set names fell from 95 to about 50). The current first form
+       stays first unless the new leader beats it by LEAD_MARGIN and LEAD_MIN_GAP.
+    Same output filter as before: up to 6 forms, each seen at least twice and at least 3 % of the element."""
+    out = {}
+    for lat in set(pairs) | set(live):
+        c = collections.Counter(pairs.get(lat) or {})
+        prev = {a: int(k) for a, k in (live.get(lat) or [])}
+        for a, k in prev.items():
+            c[a] = max(c[a], k)
+        if not c:
+            continue
+        total = sum(c.values())
+        top = [[a, k] for a, k in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k >= 2 and k / total >= 0.03][:6]
+        if not top:
+            continue
+        first_prev = (live.get(lat) or [[None]])[0][0]
+        if first_prev and top[0][0] != first_prev:
+            pk = next((k for a, k in top if a == first_prev), None)
+            lead = top[0][1]
+            if pk is not None and not (lead >= pk * LEAD_MARGIN and lead - pk >= LEAD_MIN_GAP):
+                top = [x for x in top if x[0] == first_prev] + [x for x in top if x[0] != first_prev]
+        out[lat] = top
+    return out
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 
 
 def _same(a, b):
@@ -138,7 +183,7 @@ def compare(live, cand):
     return out
 
 
-def publish(cand, gated=True):
+def publish(cand, gated=True, dry=False):
     """The rebuilt dictionary goes live ONLY if it scores no worse than the live one on the names Gold Set: a weekly
     rebuild once made cross-script matching worse (Arabic query vs Latin listed name) and blocked the next deploy.
     Any failure of the check (crash, timeout) keeps the live dictionary. A rejected candidate is kept as .rejected."""
@@ -157,6 +202,10 @@ def publish(cand, gated=True):
             for t in (tmp_live, tmp_cand):
                 if os.path.exists(t):
                     os.remove(t)
+        if dry:
+            print('DRY RUN — ' + ('would NOT publish:' if problems else 'would publish (no category worse than live)'))
+            print('\n'.join('  - ' + p for p in problems))
+            return not problems
         if problems:
             os.replace(cand, OUT + '.rejected')
             print('DICTIONARY NOT PUBLISHED — the rebuilt dictionary scores worse than the live one:')

@@ -85,3 +85,32 @@ def test_identical_and_first_build_need_no_gate(mod, monkeypatch):
     assert mod.publish(cand) is True                       # no live file yet: first build
     _write(cand, {'x': [['س', 2]]})
     assert mod.publish(cand) is True and json.load(open(mod.STATUS))['result'] == 'unchanged'
+
+
+# ---------------------------------------------------------------- stabilise (26 Nov 2026 regression)
+def test_tie_keeps_the_current_first_form(mod):
+    import collections
+    live = {'gana': [['جانا', 5], ['جني', 4]]}
+    new = {'gana': collections.Counter({'جني': 5, 'جانا': 5})}
+    assert mod.stabilise(new, live)['gana'][0][0] == 'جانا'
+
+
+def test_clear_lead_changes_the_first_form(mod):
+    import collections
+    live = {'gana': [['جانا', 5], ['جني', 4]]}
+    assert mod.stabilise({'gana': collections.Counter({'جني': 9, 'جانا': 5})}, live)['gana'][0][0] == 'جني'
+    assert mod.stabilise({'gana': collections.Counter({'جني': 7, 'جانا': 5})}, live)['gana'][0][0] == 'جانا'
+
+
+def test_learned_pairs_are_not_forgotten_and_new_ones_added(mod):
+    import collections
+    live = {'ishmel': [['اسماعيل', 3]], 'mohamed': [['محمد', 100]]}
+    new = {'mohamed': collections.Counter({'محمد': 104}), 'zeyad': collections.Counter({'زياد': 4})}
+    out = mod.stabilise(new, live)
+    assert out['ishmel'] == [['اسماعيل', 3]] and out['mohamed'] == [['محمد', 104]] and out['zeyad'] == [['زياد', 4]]
+
+
+def test_filter_still_applies(mod):
+    import collections
+    out = mod.stabilise({'x': collections.Counter({'س': 200, 'ص': 1, 'ش': 2})}, {})
+    assert out['x'] == [['س', 200]]          # 1 observation and below 3 % dropped
