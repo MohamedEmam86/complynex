@@ -1,0 +1,43 @@
+{% extends 'carbon/_layout.html' %}
+{% set cx_active = 'carbon.site_tasks' %}
+{% set cx_period = p %}
+{% block title %}{{ _('Site to-do') }} — ComplyNex{% endblock %}
+{% block cx_icon %}bi-list-check{% endblock %}
+{% block cx_title %}{{ _('Site to-do') }} — {{ p.label }}{% endblock %}
+{% block cx_lead %}{{ _('What each site still owes for the period: one box per bill and month, and a button that opens the right form.') }}{% endblock %}
+{% block cx_about %}{{ cx.about(
+    _('A checklist for the person who collects the bills at a branch, office or data centre: every source the site reports, month by month.'),
+    _('A month without a bill is a gap in the inventory that the verifier will ask about. A documented zero, or a written reason why a source does not apply, closes the gap.'),
+    _('Click a red or amber box: the form opens with the site, the month and the source already chosen. Enter the quantity as printed on the bill, then attach it.')) }}{% endblock %}
+{% block cx_body %}
+  {% set state_label = {'done': _('Recorded with evidence'), 'no_evidence': _('Recorded, evidence missing'), 'zero': _('Zero, documented'),
+                        'not_applicable': _('Not applicable (reason given)'), 'out_of_boundary': _('Outside the boundary'), 'missing': _('Missing')} %}
+  {% set state_class = {'done': 'bg-success text-white', 'no_evidence': 'bg-warning text-dark', 'zero': 'bg-success-subtle text-dark',
+                        'not_applicable': 'bg-light text-muted border', 'out_of_boundary': 'bg-light text-muted border', 'missing': 'bg-danger text-white'} %}
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <input type="hidden" name="period" value="{{ p.id }}">
+    <div><label class="form-label small mb-0" for="st-site">{{ _('Site') }}</label>
+      <select id="st-site" name="site" class="form-select form-select-sm" data-auto-submit>{% for s in sites %}<option value="{{ s.id }}" {{ 'selected' if s.id == sid }}>{{ s.name }}</option>{% endfor %}</select></div>
+    {% if codes %}<div><label class="form-label small mb-0" for="st-add">{{ _('Add a source this site reports') }}</label>
+      <select id="st-add" name="add" class="form-select form-select-sm"><option value="">-</option>{% for c, v in codes.items() %}<option value="{{ c }}">{{ v[-1].activity_ar if get_locale()|string == 'ar' and v[-1].activity_ar else v[-1].activity }} ({{ v[-1].unit }})</option>{% endfor %}</select></div>
+    <button class="btn btn-sm btn-outline-secondary">{{ _('Show') }}</button>{% endif %}
+  </form>
+  {% if not sites %}<div class="ecx-card mb-3">{{ cx.empty('bi-building', _('No active site yet.'), none, 'carbon.boundary', _('Add sites')) }}</div>
+  {% elif not data.rows %}<div class="ecx-card mb-3 p-3 small">{{ _('Nothing is expected from this site yet: it has no monthly bill in this or the previous period. Choose the sources it reports (electricity, generator diesel, vehicle fuel…) above.') }}</div>
+  {% else %}
+  <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+    <div class="fs-5">{{ _('Complete:') }} <strong>{{ data.done }}</strong> / {{ data.total }}{% if data.coverage_pct is not none %} ({{ data.coverage_pct }}%){% endif %}</div>
+    <div class="small d-flex flex-wrap gap-2">{% for k in ['missing', 'no_evidence', 'done', 'zero', 'not_applicable'] %}<span class="badge {{ state_class[k] }}">{{ state_label[k] }}</span>{% endfor %}</div>
+  </div>
+  <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle text-center">
+    <thead><tr><th class="text-start">{{ _('Source') }}</th>{% for m in months %}<th>{{ m.strftime('%m/%Y') }}</th>{% endfor %}</tr></thead><tbody>
+    {% for r in data.rows %}<tr><td class="text-start">{{ cx.scope_tag(r.scope) }} {{ r.activity }}</td>
+      {% for c in r.cells %}<td>
+        {% if c.state in ('missing',) and cb_can_edit %}<a class="badge {{ state_class[c.state] }} text-decoration-none" href="{{ url_for('carbon.activity', period=p.id, factor_code=r.code, month=c.month.strftime('%Y-%m'), site=sid) }}#add" title="{{ state_label[c.state] }}">+ {{ _('Add') }}</a>
+        {% elif c.state == 'no_evidence' and c.entry_ids %}<a class="badge {{ state_class[c.state] }} text-decoration-none" href="{{ url_for('carbon.activity_files', entry_id=c.entry_ids[0]) }}" title="{{ state_label[c.state] }}"><i class="bi bi-paperclip"></i> {{ _('Attach') }}</a>
+        {% elif c.entry_ids %}<a class="badge {{ state_class[c.state] }} text-decoration-none" href="{{ url_for('carbon.entry_calc', entry_id=c.entry_ids[0]) }}" title="{{ state_label[c.state] }}"><i class="bi bi-check2"></i></a>
+        {% else %}<span class="badge {{ state_class[c.state] }}" title="{{ state_label[c.state] }}">{{ state_label[c.state] }}</span>{% endif %}
+      </td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div>
+  <p class="small text-muted">{{ _('A month with no consumption: record it as "Zero, documented" with the bill showing zero. A source that does not exist at this site (for example no gas connection): record "Not applicable here" with the reason. Future months are not shown.') }}</p>
+  {% endif %}
+{% endblock %}

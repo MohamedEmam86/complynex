@@ -30,8 +30,16 @@ SAFE ON PRODUCTION
   * GET requests only, through the application in-process (no network, no server load beyond one worker),
     with a delay between requests (--delay, default 0.25 s).
   * Every request of the crawl runs on ONE database connection inside ONE transaction that is rolled back
-    at the end: commit() is turned into a savepoint, so nothing a page might write (audit rows, "last seen"
-    stamps) is kept, and temporary users never become visible to anybody else.
+    at the end, so nothing a page might write (audit rows, "last seen" stamps) is kept, and temporary users
+    never become visible to anybody else.
+  * NEVER HOLDS A LOCK OTHERS NEED: each request runs inside its own savepoint that is rolled back right after
+    the response (commit() is a no-op), so row locks and transaction-level advisory locks a page takes (the
+    audit-log hash chain, sequence numbers) are released after that request, not at the end of the crawl.
+    Audit logging is switched off in the crawl process. The session has a lock timeout, a statement timeout
+    and an idle-in-transaction timeout, so a stuck crawl cannot block production (26 Nov 2026: a crawl held
+    the audit-chain lock for 33 minutes). URL sample ids are read on a separate, short transaction. What stays
+    held for the whole crawl is only the row-exclusive table lock from creating the temporary users (it blocks
+    no read or write, only DDL such as ALTER TABLE users): do not run the crawl during a deploy's migrations.
 
 USERS
   --temp-users            create a superadmin, an administrator, a compliance officer, a portal employee and a
@@ -68,20 +76,46 @@ CHECKS = [
 EN_OK = {'None printed'}
 
 
+SP = 'cx_req'
+SESSION_SETTINGS = ("SET lock_timeout = '5s'", "SET statement_timeout = '120s'",
+                    "SET idle_in_transaction_session_timeout = '10min'")
+
+
 class _OneConnection:
-    """Pool stand-in: every request gets the same connection; commit/rollback map to savepoints and the real
-    transaction is rolled back by close_all()."""
+    """Pool stand-in: every request gets the same connection. Each request runs in savepoint cx_req, rolled back
+    after the response (request_begin / request_end); commit() is a no-op and rollback() returns to the start of
+    the request. The real transaction is rolled back by closeall()."""
 
     def __init__(self, raw):
         self.raw = raw
         self.raw.autocommit = False
         self.closed = False
+        cur = self.raw.cursor()
+        for q in SESSION_SETTINGS:
+            cur.execute(q)
+        cur.close()
+        self.in_request = False
+
+    def _exec(self, q):
+        cur = self.raw.cursor()
+        try:
+            cur.execute(q)
+        finally:
+            cur.close()
+
+    def request_begin(self):
+        self._exec(f'SAVEPOINT {SP}')
+        self.in_request = True
+
+    def request_end(self):
+        """Undo everything the request did and release every lock it took."""
+        if self.in_request:
+            self._exec(f'ROLLBACK TO SAVEPOINT {SP}')
+            self._exec(f'RELEASE SAVEPOINT {SP}')
+            self.in_request = False
 
     def getconn(self, *a, **kw):
-        cur = self.raw.cursor()
-        cur.execute('SAVEPOINT cx_crawl')
-        cur.close()
-        return _Proxy(self.raw)
+        return _Proxy(self.raw, self)
 
     def putconn(self, *a, **kw):
         pass
@@ -92,18 +126,19 @@ class _OneConnection:
 
 
 class _Proxy:
-    def __init__(self, raw):
+    def __init__(self, raw, pool=None):
         self._raw = raw
+        self._pool = pool
 
     def commit(self):
-        cur = self._raw.cursor()
-        cur.execute('RELEASE SAVEPOINT cx_crawl; SAVEPOINT cx_crawl')
-        cur.close()
+        pass        # never released: the request's savepoint is rolled back after the response
 
     def rollback(self):
+        if not (self._pool and self._pool.in_request):
+            return
         cur = self._raw.cursor()
         try:
-            cur.execute('ROLLBACK TO SAVEPOINT cx_crawl')
+            cur.execute(f'ROLLBACK TO SAVEPOINT {SP}')
         except Exception:
             pass
         cur.close()
@@ -243,6 +278,13 @@ def main():
     from psycopg2.extras import RealDictCursor
     with app.app_context():
         D.init_pool(app)
+        # sample ids for the URLs on a normal pooled connection that is returned (and its transaction ended)
+        # straight away: the SELECT max(id) on every table must not keep share locks for the whole crawl
+        urls = _urls(app, D.get_db(), [p for p in a.only.split(',') if p])
+        try:
+            D.get_db().rollback()
+        except Exception:
+            pass
     raw = psycopg2.connect(cursor_factory=RealDictCursor, **app.config['POSTGRES_CONFIG'])
     real_pool = D._connection_pool
     D._connection_pool = _OneConnection(raw)
@@ -254,6 +296,10 @@ def main():
         errors[request.path] = f'{type(exception).__name__}: {str(exception)[:200]}'
     got_request_exception.connect(_on_exc, app)
 
+    # read-only crawl: no audit rows (the audit-log trigger takes a global advisory lock)
+    from models.audit import AuditLog
+    AuditLog.log = staticmethod(lambda *a, **kw: None)
+
     findings = []
     try:
         from models.user import User
@@ -261,7 +307,6 @@ def main():
             db = D.get_db()
             ids = _temp_users(db) if a.temp_users else \
                 {k: int(v) for k, v in (p.split('=') for p in a.as_.split(',') if '=' in p)}
-            urls = _urls(app, db, [p for p in a.only.split(',') if p])
             sids = {k: User.get_by_id(v).get_id() for k, v in ids.items()}
         print(f'{len(urls)} GET routes x {len(sids)} users: {", ".join(sids)}')
         for (who, sid), lang in [(x, lg) for x in sids.items() for lg in a.lang.split(',')]:
@@ -274,11 +319,18 @@ def main():
                     s['lang'] = lang
                     s['dir'] = 'rtl' if lang == 'ar' else 'ltr'
                 errors.pop(url.split('?')[0], None)
+                D._connection_pool.request_begin()
                 try:
                     r = c.get(url, headers={'Accept': 'text/html'})
                     status, body = r.status_code, r.get_data(as_text=True) if r.mimetype == 'text/html' else ''
                 except Exception as e:                       # never stop the crawl
                     status, body = 'EXC', f'{type(e).__name__}: {e}'
+                finally:
+                    try:
+                        D._connection_pool.request_end()     # locks released here, after every page
+                    except Exception:
+                        D._connection_pool.raw.rollback()    # transaction broken: give up cleanly
+                        raise
                 problems = []
                 if status == 500 or status == 'EXC':
                     problems.append(('server error', errors.get(url.split('?')[0]) or str(body)[:200]))

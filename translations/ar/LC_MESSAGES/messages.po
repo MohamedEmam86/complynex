@@ -46869,3 +46869,226 @@ msgstr "حالة بيانات غير معروفة"
 
 msgid "write the reason (why this source does not apply, or the boundary decision) in the note"
 msgstr "اكتب السبب (لماذا لا ينطبق هذا المصدر، أو قرار الحدود) في الملاحظة"
+
+msgid "A checklist for the person who collects the bills at a branch, office or data centre: every source the site reports, month by month."
+msgstr "قائمة متابعة لمن يجمع الفواتير في الفرع أو المكتب أو مركز البيانات: كل مصدر يبلّغ عنه الموقع، شهراً بشهر."
+
+msgid "A month with no consumption: record it as \"Zero, documented\" with the bill showing zero. A source that does not exist at this site (for example no gas connection): record \"Not applicable here\" with the reason. Future months are not shown."
+msgstr "شهر بلا استهلاك: سجّله «صفر موثّق» مع الفاتورة التي تُظهر الصفر. مصدر غير موجود في هذا الموقع (مثلاً لا توجد وصلة غاز): سجّله «غير منطبق هنا» مع السبب. الأشهر المستقبلية لا تظهر."
+
+msgid "A month without a bill is a gap in the inventory that the verifier will ask about. A documented zero, or a written reason why a source does not apply, closes the gap."
+msgstr "الشهر بلا فاتورة فجوة في الجرد ستسأل عنها جهة التحقق. الصفر الموثّق أو السبب المكتوب لعدم انطباق المصدر يغلق الفجوة."
+
+msgid "A reviewer or verifier must be able to go from any total back to the invoice. Every value here is the one stored with the entry, so a later factor update never changes it."
+msgstr "يجب أن يتمكن المراجع أو جهة التحقق من الوصول من أي إجمالي إلى الفاتورة. كل قيمة هنا هي المحفوظة مع القيد، فلا يغيّرها تحديث لاحق للمعامل."
+
+msgid "Add a source this site reports"
+msgstr "أضف مصدراً يبلّغ عنه هذا الموقع"
+
+msgid "Add reduction action"
+msgstr "أضف إجراء خفض"
+
+msgid "Add sites"
+msgstr "أضف مواقع"
+
+msgid "All sites"
+msgstr "كل المواقع"
+
+msgid "Below the base year"
+msgstr "أقل من سنة الأساس"
+
+msgid "Click a red or amber box: the form opens with the site, the month and the source already chosen. Enter the quantity as printed on the bill, then attach it."
+msgstr "اضغط على خانة حمراء أو صفراء: يفتح النموذج والموقع والشهر والمصدر محددة. أدخل الكمية كما في الفاتورة ثم أرفقها."
+
+msgid "Combined"
+msgstr "المجمّع"
+
+msgid "Complete:"
+msgstr "المكتمل:"
+
+#, python-format
+msgid "Defaults: quantity %(a)s with evidence, %(b)s without; factor %(f)s."
+msgstr "القيم الافتراضية: الكمية %(a)s مع مستند و%(b)s بدونه؛ المعامل %(f)s."
+
+msgid "Each source has two uncertainties: of the quantity (meter, bill, estimate) and of the emission factor. They combine for the source; independent sources combine for the total (GHG Protocol uncertainty guidance)."
+msgstr "لكل مصدر عدم يقين في الكمية (عداد، فاتورة، تقدير) وفي معامل الانبعاث. يُجمعان للمصدر، وتُجمع المصادر المستقلة للإجمالي (إرشادات عدم اليقين في بروتوكول غازات الاحتباس الحراري)."
+
+msgid "Fair"
+msgstr "مقبول"
+
+msgid "For each source, the two percentages (95 per cent confidence) and their basis: meter accuracy class, invoice, the uncertainty published with the factor. Until then cautious defaults are used and marked."
+msgstr "لكل مصدر النسبتان (بثقة 95 بالمائة) وأساسهما: فئة دقة العداد، الفاتورة، عدم اليقين المنشور مع المعامل. إلى أن تُدخل تُستخدم قيم افتراضية متحفظة وتُميَّز."
+
+msgid "From the bill to the figure in the inventory, step by step, with the values stored when the entry was recorded."
+msgstr "من الفاتورة إلى الرقم في الجرد خطوة بخطوة، بالقيم المحفوظة وقت تسجيل القيد."
+
+msgid "Good"
+msgstr "جيد"
+
+msgid "Gross emissions"
+msgstr "الانبعاثات الإجمالية"
+
+msgid "High precision"
+msgstr "دقة عالية"
+
+msgid "How precise the total is, which source makes it least precise, and the basis of each assessment."
+msgstr "مدى دقة الإجمالي، وأي مصدر يُضعف دقته أكثر، وأساس كل تقييم."
+
+msgid "How was this calculated?"
+msgstr "كيف حُسبت؟"
+
+msgid "ISO 14064-1 asks for an uncertainty assessment and verifiers check it. The source with the largest uncertainty, not always the largest source, is where better data improves the inventory most."
+msgstr "يتطلب ISO 14064-1 تقييماً لعدم اليقين وتفحصه جهات التحقق. المصدر الأعلى في عدم اليقين، وليس دائماً الأكبر انبعاثاً، هو حيث تحسّن البيانات الأفضل الجرد أكثر."
+
+msgid "Inventory (location-based)"
+msgstr "الجرد (بطريقة الموقع)"
+
+msgid "Largest contributor to the uncertainty"
+msgstr "أكبر مساهم في عدم اليقين"
+
+msgid "Largest source by emissions:"
+msgstr "أكبر مصدر انبعاثاً:"
+
+msgid "Largest sources — where to act first"
+msgstr "أكبر المصادر — أين تبدأ"
+
+msgid "Method: per source, combined = √(quantity² + factor²); for the total, ± = √(Σ (source × combined)²), sources grouped by emission factor so one factor shared by several sites is treated as fully correlated. Market-based lines and gases disclosed separately are not included."
+msgstr "الطريقة: لكل مصدر، المجمّع = √(الكمية² + المعامل²)؛ وللإجمالي ± = √(Σ (المصدر × المجمّع)²)، مع تجميع المصادر حسب معامل الانبعاث فيُعامل المعامل المشترك بين عدة مواقع كمرتبط كلياً. لا تدخل سطور طريقة السوق ولا الغازات المفصح عنها منفصلة."
+
+msgid "Mitigation hierarchy: avoid the emission, then reduce it, then substitute a cleaner source; offset only what remains."
+msgstr "هرم التخفيف: تجنّب الانبعاث، ثم قلّله، ثم استبدل بمصدر أنظف؛ وعوّض فقط ما يتبقى."
+
+msgid "No active site yet."
+msgstr "لا يوجد موقع نشط بعد."
+
+msgid "No evidence attached."
+msgstr "لا يوجد مستند مرفق."
+
+msgid "Not added to the scope totals"
+msgstr "غير مضاف لإجماليات النطاقات"
+
+msgid "Not applicable (reason given)"
+msgstr "غير منطبق (مع السبب)"
+
+msgid "Not below the base year yet"
+msgstr "لم ينخفض عن سنة الأساس بعد"
+
+msgid "Nothing is expected from this site yet: it has no monthly bill in this or the previous period. Choose the sources it reports (electricity, generator diesel, vehicle fuel…) above."
+msgstr "لا شيء مطلوب من هذا الموقع بعد: ليس له فاتورة شهرية في هذه الفترة أو السابقة. اختر المصادر التي يبلّغ عنها (كهرباء، سولار مولد، وقود سيارات…) أعلاه."
+
+msgid "Nothing — read it, open the evidence, and use it to answer the verifier."
+msgstr "لا شيء — اقرأها وافتح المستند واستخدمها للرد على جهة التحقق."
+
+msgid "Offset the residual"
+msgstr "تعويض المتبقي"
+
+msgid "Open the evidence"
+msgstr "افتح المستند"
+
+msgid "Outside the GHG Protocol basket or outside the boundary: disclosed separately."
+msgstr "خارج سلة بروتوكول غازات الاحتباس الحراري أو خارج حدود الجرد: يُفصح عنه منفصلاً."
+
+msgid "Poor"
+msgstr "ضعيف"
+
+msgid "Recorded on"
+msgstr "تاريخ التسجيل"
+
+msgid "Recorded with evidence"
+msgstr "مسجل مع مستند"
+
+msgid "Recorded, evidence missing"
+msgstr "مسجل، المستند ناقص"
+
+msgid "Share of variance"
+msgstr "النصيب من التباين"
+
+#, python-format
+msgid "Site and month: %(c)s kWh consumed, %(v)s kWh covered by contractual instruments"
+msgstr "الموقع والشهر: استهلاك %(c)s كيلووات ساعة، منها %(v)s مغطاة بأدوات تعاقدية"
+
+msgid "Site to-do"
+msgstr "مطلوب الموقع"
+
+msgid "Source (optional)"
+msgstr "المصدر (اختياري)"
+
+msgid "Sources still on default values"
+msgstr "مصادر ما زالت على القيم الافتراضية"
+
+#, python-format
+msgid "Straight-line path for %(y)s"
+msgstr "المسار الخطي لسنة %(y)s"
+
+msgid "Substitute"
+msgstr "استبدال"
+
+msgid "The calculation chain of one record: quantity from the bill, unit conversion, the emission factor version with its source, the share of the site that belongs in the inventory, and the result."
+msgstr "سلسلة حساب قيد واحد: الكمية من الفاتورة، تحويل الوحدة، إصدار معامل الانبعاث ومصدره، حصة الموقع الداخلة في الجرد، والنتيجة."
+
+#, python-format
+msgid "The stored figure (%(s)s) differs from the arithmetic of the stored inputs (%(r)s): ask the preparer to re-record the entry."
+msgstr "الرقم المحفوظ (%(s)s) يختلف عن حساب المدخلات المحفوظة (%(r)s): اطلب من المُعد إعادة تسجيل القيد."
+
+msgid "The stored figure equals the arithmetic of the stored inputs."
+msgstr "الرقم المحفوظ يساوي حساب المدخلات المحفوظة."
+
+msgid "Uncertainty"
+msgstr "عدم اليقين"
+
+msgid "Uncertainty of the inventory"
+msgstr "عدم يقين الجرد"
+
+msgid "Unit conversion"
+msgstr "تحويل الوحدة"
+
+msgid "What each site still owes for the period: one box per bill and month, and a button that opens the right form."
+msgstr "ما يتبقى على كل موقع في الفترة: خانة لكل فاتورة وشهر، وزر يفتح النموذج الصحيح."
+
+msgid "What is missing per site"
+msgstr "الناقص لكل موقع"
+
+msgid "an offset is the last step: say which residual emissions it covers after avoiding, reducing and substituting"
+msgstr "التعويض هو الخطوة الأخيرة: اذكر أي انبعاثات متبقية يغطيها بعد التجنب والتقليل والاستبدال"
+
+msgid "an uncertainty is between 0 and 100 per cent"
+msgstr "عدم اليقين بين 0 و100 بالمائة"
+
+msgid "Above about 60 per cent the simple propagation used here understates the uncertainty: improve the data or use a Monte Carlo analysis."
+msgstr "فوق 60 بالمائة تقريباً تقلل الطريقة المبسطة المستخدمة هنا من عدم اليقين: حسّن البيانات أو استخدم تحليل مونت كارلو."
+
+msgid "baseline tCO2e"
+msgstr "خط الأساس طن مكافئ CO2"
+
+msgid "basis of the assessment"
+msgstr "أساس التقييم"
+
+msgid "behind schedule"
+msgstr "متأخر عن المسار"
+
+msgid "give the source and both uncertainties in per cent"
+msgstr "أدخل المصدر ونسبتي عدم اليقين"
+
+msgid "location-based, this period"
+msgstr "بطريقة الموقع، هذه الفترة"
+
+msgid "measured by"
+msgstr "طريقة القياس"
+
+msgid "measured:"
+msgstr "القياس:"
+
+msgid "of the variance"
+msgstr "من التباين"
+
+msgid "on schedule"
+msgstr "على المسار"
+
+msgid "owner, baseline source, how the result will be measured"
+msgstr "المسؤول، مصدر خط الأساس، وكيف ستُقاس النتيجة"
+
+msgid "say where the achieved reduction was measured (meter, bills before / after, service log)"
+msgstr "اذكر أين قيس الخفض المحقق (عداد، فواتير قبل/بعد، سجل صيانة)"
+
+msgid "write the basis of the assessment (meter accuracy class, invoice, factor source)"
+msgstr "اكتب أساس التقييم (فئة دقة العداد، الفاتورة، مصدر المعامل)"

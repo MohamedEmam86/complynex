@@ -212,15 +212,20 @@ def main():
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--ratchet', action='store_true')
     ap.add_argument('--no-retrieval', action='store_true')
+    ap.add_argument('--no-save', action='store_true', help='do not write a result file (candidate / what-if runs)')
+    ap.add_argument('--json-out', help='also write the full result to this file')
     a = ap.parse_args()
     if a.gold:
         a.version = int(str(a.gold).lower().lstrip('v'))
     res = evaluate(a.version, retrieval=not a.no_retrieval)
-    try:
-        os.makedirs(os.path.join(GOLD, 'results'), exist_ok=True)
-        write_json(os.path.join(GOLD, 'results', f'{time.strftime("%Y%m%d_%H%M%S")}_{res["commit"]}.json'), res)
-    except OSError as ex:
-        print(f'note: result file not saved ({ex})')
+    if a.json_out:
+        write_json(a.json_out, res)
+    if not a.no_save:
+        try:
+            os.makedirs(os.path.join(GOLD, 'results'), exist_ok=True)
+            write_json(os.path.join(GOLD, 'results', f'{time.strftime("%Y%m%d_%H%M%S")}_{res["commit"]}.json'), res)
+        except OSError as ex:
+            print(f'note: result file not saved ({ex})')
     bpath = os.path.join(GOLD, f'baseline_v{a.version}.json')
     print(json.dumps({k: res[k] for k in res if k in ('commit', 'gold_version', 'pairs', 'holdout')
                       or k.endswith('_miss_rate') or k.endswith('_fp_rate')}, indent=1))

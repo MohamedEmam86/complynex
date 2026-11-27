@@ -24,6 +24,7 @@ regulator expect.
 """
 
 import json
+import os
 from datetime import date, datetime
 
 from database.db import get_db
@@ -516,16 +517,109 @@ def save_initiative(data, user_id, db=None):
     if not (data.get('title') or '').strip():
         raise CarbonError(N_('title is required'))
     st = data.get('status') if data.get('status') in ('planned', 'in_progress', 'done', 'cancelled') else 'planned'
+    from .assist import ACTION_TYPES
+    action = data.get('action_type') if data.get('action_type') in ACTION_TYPES else None
     if data.get('initiative_id'):
-        db.execute("""UPDATE carbon_initiatives SET status = %s, achieved_reduction_tco2e = %s WHERE id = %s""",
-                   (st, _f(data.get('achieved_reduction_tco2e')), int(data['initiative_id'])))
+        if st == 'done' and _f(data.get('achieved_reduction_tco2e')) is not None and not (data.get('result_source') or '').strip():
+            raise CarbonError(N_('say where the achieved reduction was measured (meter, bills before / after, service log)'))
+        db.execute("""UPDATE carbon_initiatives SET status = %s, achieved_reduction_tco2e = %s,
+                      result_source = COALESCE(%s, result_source) WHERE id = %s""",
+                   (st, _f(data.get('achieved_reduction_tco2e')), (data.get('result_source') or '').strip() or None,
+                    int(data['initiative_id'])))
     else:
+        if action == 'offset_residual' and not (data.get('note') or '').strip():
+            raise CarbonError(N_('an offset is the last step: say which residual emissions it covers after avoiding, reducing and substituting'))
         db.execute("""INSERT INTO carbon_initiatives (title, scope, owner_user_id, start_date, target_date, expected_reduction_tco2e,
-                      cost_egp, status, note, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                      cost_egp, status, note, created_by, factor_code, site_id, action_type, baseline_tco2e)
+                      VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                    (data['title'].strip(), data.get('scope') or None, data.get('owner_user_id') or None,
                     _date(data.get('start_date')), _date(data.get('target_date')), _f(data.get('expected_reduction_tco2e')),
-                    _f(data.get('cost_egp')), st, data.get('note') or None, user_id))
+                    _f(data.get('cost_egp')), st, data.get('note') or None, user_id,
+                    (data.get('factor_code') or '').strip() or None, int(data['site_id']) if data.get('site_id') else None,
+                    action, _f(data.get('baseline_tco2e'))))
     db.commit()
+
+
+# ------------------------------------------------------------------ batch 2: branch checklist, explanation, uncertainty
+def site_tasks(period_id, site_id, extra_codes=(), db=None):
+    from . import assist as X
+    db = db or get_db()
+    p = period(period_id, db)
+    pr = prior_period(p, db) if p else None
+    cur = entries(period_id, db)
+    prev = entries(pr['id'], db) if pr else []
+    for e in cur + prev:
+        e['factor_code'] = e.get('factor_code') or e.get('f_code')
+    extra = []
+    for code in extra_codes:
+        vs = factor_versions(code, db)
+        if vs:
+            extra.append((code, vs[-1]['activity'], vs[-1]['scope']))
+    months = X.month_list(p['start_date'], p['end_date'])
+    return X.site_checklist(site_id, cur, prev, months, lambda e: has_evidence(e, db), extra), months
+
+
+def entry_detail(entry_id, db=None):
+    """One entry with everything needed to explain its figure (factor version, entity, approach, Scope 2 coverage,
+    evidence files)."""
+    from . import assist as X
+    db = db or get_db()
+    r = db.execute("""SELECT e.*, s.name AS site_name, s.entity_id AS site_entity_id, u.email AS created_by_email
+                      FROM carbon_activity_entries e LEFT JOIN carbon_sites s ON s.id = e.site_id
+                      LEFT JOIN users u ON u.id = e.created_by WHERE e.id = %s""", (entry_id,)).fetchone()
+    if not r:
+        return None
+    e = dict(r)
+    f = db.execute("SELECT * FROM carbon_emission_factors WHERE id = %s", (e['factor_id'],)).fetchone() if e.get('factor_id') else None
+    ent = db.execute("SELECT * FROM carbon_entities WHERE id = %s", (e['site_entity_id'],)).fetchone() if e.get('site_entity_id') else None
+    cov = None
+    if e.get('scope') == 'scope2':
+        same = [x for x in entries(e['reporting_period_id'], db) if x.get('scope') == 'scope2'
+                and x.get('site_id') == e.get('site_id') and x.get('activity_month') == e.get('activity_month')]
+        cov = next(iter(A.scope2_coverage(same).values()), None)
+    files = _safe_rows(db, """SELECT id, filename, uploaded_at FROM generic_attachments WHERE module = 'carbon'
+                              AND record_type = 'carbon_entry' AND record_id = %s AND COALESCE(is_deleted, 0) = 0
+                              ORDER BY id""", (entry_id,))
+    if e.get('evidence_path'):
+        files.append({'id': None, 'filename': os.path.basename(e['evidence_path']), 'uploaded_at': None})
+    approach = config(db).get('consolidation_approach') or 'operational_control'
+    return {'entry': e, 'factor': dict(f) if f else None, 'entity': dict(ent) if ent else None, 'approach': approach,
+            'files': files, 'explain': X.explain_entry(e, dict(f) if f else None, dict(ent) if ent else None, approach, cov)}
+
+
+def uncertainty_assessed(period_id, db=None):
+    db = db or get_db()
+    return {r['factor_code']: r for r in _safe_rows(db, "SELECT * FROM carbon_uncertainty WHERE reporting_period_id = %s",
+                                                     (period_id,))}
+
+
+def save_uncertainty(period_id, data, user_id, db=None):
+    db = db or get_db()
+    ensure_unlocked(period_id, db)
+    code = (data.get('factor_code') or '').strip()
+    act, fac = _f(data.get('activity_pct')), _f(data.get('factor_pct'))
+    if not code or act is None or fac is None:
+        raise CarbonError(N_('give the source and both uncertainties in per cent'))
+    if not (0 <= act <= 100 and 0 <= fac <= 100):
+        raise CarbonError(N_('an uncertainty is between 0 and 100 per cent'))
+    if not (data.get('note') or '').strip():
+        raise CarbonError(N_('write the basis of the assessment (meter accuracy class, invoice, factor source)'))
+    db.execute("""INSERT INTO carbon_uncertainty (reporting_period_id, factor_code, activity_pct, factor_pct, note, updated_by, updated_at)
+                  VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (reporting_period_id, factor_code) DO UPDATE SET
+                  activity_pct = EXCLUDED.activity_pct, factor_pct = EXCLUDED.factor_pct, note = EXCLUDED.note,
+                  updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at""",
+               (period_id, code, act, fac, data['note'].strip(), user_id, datetime.now()))
+    db.commit()
+
+
+def inventory_uncertainty(period_id, db=None):
+    from . import assist as X
+    db = db or get_db()
+    en = enabled_scopes(config(db))
+    rows = [e for e in entries(period_id, db) if e['scope'] in en]
+    for e in rows:
+        e['factor_code'] = e.get('factor_code') or e.get('f_code')
+    return X.uncertainty(rows, uncertainty_assessed(period_id, db), lambda e: has_evidence(e, db))
 
 
 # ------------------------------------------------------------------ data quality & inventory

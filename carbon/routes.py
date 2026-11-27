@@ -166,6 +166,7 @@ def dashboard():
         target_progress = compute_target_progress(
             target['baseline_year'], target['baseline_tco2e'],
             totals['total_location_based'], target['target_2030_pct'], 2030,
+            current_year=period['end_date'].year if period else None,
         )
 
     recent_entries = sorted(entries, key=lambda e: e['created_at'], reverse=True)[:8]
@@ -338,7 +339,8 @@ def targets():
     progress = None
     if target and target['baseline_tco2e']:
         progress = compute_target_progress(target['baseline_year'], target['baseline_tco2e'],
-                                            totals['total_location_based'], target['target_2030_pct'], 2030)
+                                            totals['total_location_based'], target['target_2030_pct'], 2030,
+                                            current_year=period['end_date'].year if period else None)
     return render_template('carbon/targets.html', target=target, progress=progress, totals=totals)
 
 

@@ -338,7 +338,9 @@ def _xs_dict():
     global _XS_DICT
     if _XS_DICT is None:
         import os
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'latin_arabic_dict.json')
+        # CX_LATIN_DICT_PATH: evaluate a candidate dictionary (scripts/build_latin_arabic_dict.py) before it goes live
+        path = os.environ.get('CX_LATIN_DICT_PATH') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data',
+                                                                     'latin_arabic_dict.json')
         try:
             with open(path, encoding='utf-8') as f:
                 _XS_DICT = json.load(f)

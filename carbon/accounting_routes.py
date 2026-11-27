@@ -184,7 +184,9 @@ def activity():
     scope = request.args.get('scope') if request.args.get('scope') in ('scope1', 'scope2', 'scope3') else None
     shown = [e for e in rows if not scope or e['scope'] == scope]
     inside, outside = J.boundary_split(rows, en)
-    return render_template('carbon/acc/activity.html', p=p, rows=shown, codes=codes, sites=S.sites(),
+    pre = {'factor_code': request.args.get('factor_code') or '', 'month': (request.args.get('month') or '')[:7],
+           'site': request.args.get('site', type=int)}
+    return render_template('carbon/acc/activity.html', p=p, rows=shown, codes=codes, sites=S.sites(), pre=pre,
                            wf=S.workflow(p['id']), locked=A.is_locked(S.workflow(p['id'])), scope=scope, enabled=en,
                            in_total=compute_scope_totals(inside)['total_location_based'],
                            in_totals=compute_scope_totals(inside), statuses=A.DATA_STATUSES,
@@ -203,6 +205,60 @@ def activity_files(entry_id):
     return render_template('carbon/acc/files.html', e=e, attach_module=MODULE, attach_record_type='carbon_entry',
                            attach_record_id=entry_id, attach_items=list_attachments(MODULE, 'carbon_entry', entry_id),
                            attach_can_edit=current_user.can_edit(MODULE) and not locked)
+
+
+@bp.route('/activity/<int:entry_id>/calc')
+@login_required
+@permission_required(MODULE)
+def entry_calc(entry_id):
+    """How this figure was built: bill -> conversion -> factor version -> share -> tCO2e, with the evidence."""
+    d = S.entry_detail(entry_id)
+    if not d:
+        abort(404)
+    p = S.period(d['entry']['reporting_period_id'])
+    return render_template('carbon/acc/entry_calc.html', p=p, d=d, e=d['entry'], x=d['explain'])
+
+
+@bp.route('/site-tasks')
+@login_required
+@permission_required(MODULE)
+def site_tasks():
+    """What one site (branch, office, data centre) still owes for the period, month by month."""
+    p = _period()
+    if not p:
+        flash(_('No reporting period exists yet.'), 'warning')
+        return redirect(url_for('carbon.dashboard'))
+    sites = [s for s in S.sites() if s['is_active']]
+    sid = request.args.get('site', type=int) or (sites[0]['id'] if sites else None)
+    if sid and not any(s['id'] == sid for s in sites):
+        abort(404)
+    extra = [c for c in request.args.getlist('add') if c][:10]
+    data, months = S.site_tasks(p['id'], sid, extra) if sid else ({'rows': [], 'done': 0, 'total': 0, 'coverage_pct': None}, [])
+    en = S.enabled_scopes(S.config())
+    codes = {c: v for c, v in S.factor_codes().items() if v and v[-1]['scope'] in en and v[-1]['scope'] in ('scope1', 'scope2')}
+    return render_template('carbon/acc/site_tasks.html', p=p, sites=sites, sid=sid, data=data, months=months, codes=codes,
+                           extra=extra)
+
+
+@bp.route('/uncertainty', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE)
+def uncertainty():
+    _guard()
+    p = _period()
+    if not p:
+        return redirect(url_for('carbon.dashboard'))
+    if request.method == 'POST':
+        try:
+            S.save_uncertainty(p['id'], request.form, current_user.id)
+            _log('carbon_uncertainty', None, f"{request.form.get('factor_code')}: activity {request.form.get('activity_pct')}%, "
+                                             f"factor {request.form.get('factor_pct')}%")
+            flash(_('Saved.'), 'success')
+        except S.CarbonError as e:
+            _err(e)
+        return redirect(url_for('carbon.uncertainty', period=p['id']))
+    return render_template('carbon/acc/uncertainty.html', p=p, u=S.inventory_uncertainty(p['id']),
+                           locked=A.is_locked(S.workflow(p['id'])))
 
 
 @bp.route('/financed', methods=['GET', 'POST'])
@@ -282,9 +338,13 @@ def intensity():
     prog = None
     if target and target['baseline_tco2e']:
         prog = compute_target_progress(target['baseline_year'], float(target['baseline_tco2e']),
-                                       inv['operational_tco2e'], float(target['target_2030_pct'] or 0), 2030)
+                                       inv['operational_tco2e'], float(target['target_2030_pct'] or 0), 2030,
+                                       current_year=p['end_date'].year)
     ini = S.initiatives()
+    from .assist import ACTION_TYPES, top_sources
     return render_template('carbon/acc/intensity.html', p=p, inv=inv, target=target, progress=prog, initiatives=ini,
+                           top=top_sources(inv['entries']), action_types=ACTION_TYPES, sites=S.sites(),
+                           pre_code=request.args.get('source') or '', pre_site=request.args.get('site', type=int),
                            planned_reduction=sum(float(i['expected_reduction_tco2e'] or 0) for i in ini
                                                  if i['status'] in ('planned', 'in_progress')))
 

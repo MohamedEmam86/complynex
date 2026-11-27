@@ -15,7 +15,7 @@
 {#- ------------------------------------------------------------------ navigation (workflow order) -#}
 {% macro nav(active, p=None) -%}
 {% set alias = {'carbon.settings': 'carbon.boundary', 'carbon.factors_library': 'carbon.factor_versions', 'carbon.entries_list': 'carbon.activity',
-                'carbon.entry_new': 'carbon.activity', 'carbon.activity_files': 'carbon.activity', 'carbon.targets': 'carbon.intensity',
+                'carbon.entry_new': 'carbon.activity', 'carbon.activity_files': 'carbon.activity', 'carbon.entry_calc': 'carbon.activity', 'carbon.targets': 'carbon.intensity',
                 'carbon.fra_report': 'carbon.fra_compliance'} %}
 {% set act = alias.get(active, active) %}
 {% set with_period = ('carbon.activity', 'carbon.financed', 'carbon.quality', 'carbon.workflow', 'carbon.intensity', 'carbon.disclosure') %}
@@ -33,6 +33,8 @@
   {% endfor %}
   <span class="sep"></span>
   <a class="{{ 'active' if act == 'carbon.intensity' }}" href="{{ url_for('carbon.intensity', period=p.id) if p else url_for('carbon.intensity') }}"><i class="bi bi-graph-down-arrow"></i>{{ _('Targets & intensity') }}</a>
+  <a class="{{ 'active' if act == 'carbon.site_tasks' }}" href="{{ url_for('carbon.site_tasks', period=p.id) if p else url_for('carbon.site_tasks') }}"><i class="bi bi-list-check"></i>{{ _('Site to-do') }}</a>
+  <a class="{{ 'active' if act == 'carbon.uncertainty' }}" href="{{ url_for('carbon.uncertainty', period=p.id) if p else url_for('carbon.uncertainty') }}"><i class="bi bi-plus-slash-minus"></i>{{ _('Uncertainty') }}</a>
   <a class="{{ 'active' if act == 'carbon.methodology' }}" href="{{ url_for('carbon.methodology') }}"><i class="bi bi-info-circle"></i>{{ _('Methodology') }}</a>
 </nav>
 {% if p and cb_periods %}<form method="get" class="d-flex gap-1 align-items-center small"><label class="text-muted" for="cx-period">{{ _('Period') }}</label>

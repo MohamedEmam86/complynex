@@ -8,8 +8,9 @@ WorkingDirectory=/var/www/complynex
 EnvironmentFile=/var/www/complynex/.env
 Nice=10
 TimeoutStartSec=2h
-# relearn Latin <-> Arabic name spellings from the refreshed lists first
-ExecStartPre=/var/www/complynex/venv/bin/python /var/www/complynex/scripts/build_latin_arabic_dict.py
+# relearn Latin <-> Arabic name spellings from the refreshed lists first (published only if not worse on the
+# names Gold Set; '-' = a failure here never stops the quality evaluation)
+ExecStartPre=-/var/www/complynex/venv/bin/python /var/www/complynex/scripts/build_latin_arabic_dict.py
 # re-key the name rarity table to the normalised elements (idempotent, no customer data)
 ExecStartPre=/var/www/complynex/venv/bin/python /var/www/complynex/scripts/normalize_name_idf.py
 ExecStart=/var/www/complynex/venv/bin/python /var/www/complynex/scripts/screening_quality_eval.py --kind scheduled

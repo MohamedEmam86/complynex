@@ -1,0 +1,49 @@
+{% extends 'carbon/_layout.html' %}
+{% set cx_active = 'carbon.entry_calc' %}
+{% set cx_period = p %}
+{% block title %}{{ _('How was this calculated?') }} — ComplyNex{% endblock %}
+{% block cx_icon %}bi-calculator{% endblock %}
+{% block cx_title %}{{ _('How was this calculated?') }} — {{ e.activity }}{% endblock %}
+{% block cx_lead %}{{ _('From the bill to the figure in the inventory, step by step, with the values stored when the entry was recorded.') }}{% endblock %}
+{% block cx_about %}{{ cx.about(
+    _('The calculation chain of one record: quantity from the bill, unit conversion, the emission factor version with its source, the share of the site that belongs in the inventory, and the result.'),
+    _('A reviewer or verifier must be able to go from any total back to the invoice. Every value here is the one stored with the entry, so a later factor update never changes it.'),
+    _('Nothing — read it, open the evidence, and use it to answer the verifier.')) }}{% endblock %}
+{% block cx_body %}
+  {% set status_labels = {'measured': _('Measured (bill / meter)'), 'zero_documented': _('Zero, documented'), 'not_applicable': _('Not applicable here'), 'out_of_boundary': _('Outside the boundary')} %}
+  <div class="row g-3">
+  <div class="col-lg-8"><div class="card"><div class="card-body">
+    <ol class="mb-0">
+    {% for s in x.steps %}
+      {% if s.key == 'record' %}<li class="mb-2"><strong>{{ _('Record') }}:</strong> {{ s.quantity|num(max_decimals=4) }} {{ s.unit }} · {{ status_labels.get(s.status, s.status) }}
+        · {{ e.activity_month.strftime('%Y-%m') if e.activity_month else _('Whole period') }} · {{ e.site_name or _('No site') }}</li>
+      {% elif s.key == 'convert' %}<li class="mb-2"><strong>{{ _('Unit conversion') }}:</strong> {{ s.from_qty|num(max_decimals=4) }} {{ s.from_unit }} × {{ s.ratio|num(max_decimals=6) }} = {{ s.to_qty|num(max_decimals=4) }} {{ s.to_unit }}</li>
+      {% elif s.key == 'factor' %}<li class="mb-2"><strong>{{ _('Emission factor') }}:</strong> {{ s.value|num(max_decimals=6, default='-') }} kgCO2e / {{ s.unit }}
+        <div class="small text-muted">{{ s.code or '' }}{% if s.version %} · {{ _('version') }} {{ s.version }}{% endif %}{% if s.effective_from %} · {{ s.effective_from }} → {{ s.effective_to or _('open') }}{% endif %}
+          · {{ s.source or '-' }} {{ s.vintage or '' }}{% if s.gwp %} · GWP {{ s.gwp }}{% endif %}</div></li>
+      {% elif s.key == 'gross' %}<li class="mb-2"><strong>{{ _('Gross emissions') }}:</strong> <span dir="ltr">{{ s.quantity|num(max_decimals=4) }} × {{ s.factor|num(max_decimals=6, default='-') }} ÷ 1,000 = {{ s.tco2e|num(max_decimals=6) }} tCO2e</span></li>
+      {% elif s.key == 'share' %}<li class="mb-2"><strong>{{ _('Boundary share') }}:</strong> {{ s.share|num(max_decimals=4) }}
+        <span class="small text-muted">({{ s.approach|label }}{% if s.entity %} · {{ s.entity }}{% if s.ownership_pct is not none %} {{ s.ownership_pct }}%{% endif %}{% endif %})</span>
+        → <strong>{{ s.tco2e|num(max_decimals=6) }} tCO2e</strong></li>
+      {% elif s.key == 'scope2' %}<li class="mb-2"><strong>{{ _('Scope 2 basis') }}:</strong> {{ _('Market-based (contracts)') if s.basis == 'market' else _('Location-based (grid)') }}
+        {% if s.consumed_kwh is not none %}<div class="small text-muted">{{ _('Site and month: %(c)s kWh consumed, %(v)s kWh covered by contractual instruments', c='{:,.0f}'.format(s.consumed_kwh), v='{:,.0f}'.format(s.covered_kwh or 0)) }}</div>{% endif %}</li>
+      {% elif s.key == 'separate' %}<li class="mb-2"><span class="badge bg-info text-dark">{{ _('Not added to the scope totals') }}</span> {{ _('Outside the GHG Protocol basket or outside the boundary: disclosed separately.') }}</li>
+      {% endif %}
+    {% endfor %}
+    </ol>
+    <div class="mt-2 small {{ 'text-success' if x.matches else 'text-danger' }}">
+      {% if x.matches %}<i class="bi bi-check-circle"></i> {{ _('The stored figure equals the arithmetic of the stored inputs.') }}
+      {% else %}<i class="bi bi-exclamation-triangle"></i> {{ _('The stored figure (%(s)s) differs from the arithmetic of the stored inputs (%(r)s): ask the preparer to re-record the entry.', s=x.stored, r=x.recomputed) }}{% endif %}
+    </div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card mb-3"><div class="card-header"><strong>{{ _('Evidence') }}</strong></div><ul class="list-group list-group-flush small">
+    {% for f in d.files %}<li class="list-group-item">{{ f.filename }}{% if f.uploaded_at %} <span class="text-muted">· {{ f.uploaded_at }}</span>{% endif %}</li>
+    {% else %}<li class="list-group-item text-danger">{{ _('No evidence attached.') }}</li>{% endfor %}</ul>
+    <div class="card-body"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('carbon.activity_files', entry_id=e.id) }}"><i class="bi bi-paperclip"></i> {{ _('Open the evidence') }}</a></div></div>
+    <div class="card small"><div class="card-body">
+      <div>{{ _('Recorded by') }}: {{ e.created_by_email or '-' }}</div><div>{{ _('Recorded on') }}: {{ e.created_at|fmt_dt }}</div>
+      {% if e.notes %}<div class="mt-1">{{ _('Note') }}: {{ e.notes }}</div>{% endif %}
+      <a class="d-inline-block mt-2" href="{{ url_for('carbon.activity', period=e.reporting_period_id) }}#e{{ e.id }}">← {{ _('Activity data') }}</a>
+    </div></div></div>
+  </div>
+{% endblock %}

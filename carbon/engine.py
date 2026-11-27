@@ -290,17 +290,32 @@ def compute_yoy_comparison(current_total, prior_total):
     }
 
 
-def compute_target_progress(baseline_year, baseline_tco2e, current_tco2e, target_pct, target_year):
+def compute_target_progress(baseline_year, baseline_tco2e, current_tco2e, target_pct, target_year, current_year=None):
     """% progress toward a reduction target, e.g. 'reduce 50% by 2030 vs.
     2026 baseline'. Returns None if there's no usable baseline yet (a
-    fresh deployment before the first inventory closes)."""
+    fresh deployment before the first inventory closes).
+
+    Two different questions, answered separately:
+      reduced_vs_base  emissions are below the base year (any reduction at all);
+      on_schedule      emissions are at or below the straight-line path from the base year to the target for
+                       current_year — a 5 % cut after half the time to a 50 % target is a reduction, but late."""
     if not baseline_tco2e:
         return None
+    baseline_tco2e, current_tco2e, target_pct = float(baseline_tco2e), float(current_tco2e or 0), float(target_pct or 0)
     target_tco2e = baseline_tco2e * (1 - (target_pct / 100.0))
     reduction_so_far = baseline_tco2e - current_tco2e
     reduction_needed = baseline_tco2e - target_tco2e
     pct_of_path_walked = round((reduction_so_far / reduction_needed) * 100, 1) if reduction_needed else None
+    path = on_schedule = None
+    if current_year and baseline_year and target_year and target_year > baseline_year:
+        frac = min(1.0, max(0.0, (int(current_year) - int(baseline_year)) / (int(target_year) - int(baseline_year))))
+        path = round(baseline_tco2e - reduction_needed * frac, 3)
+        on_schedule = current_tco2e <= path + 1e-9
     return {
+        'reduced_vs_base': current_tco2e < baseline_tco2e,
+        'path_tco2e': path,
+        'on_schedule': on_schedule,
+        'current_year': current_year,
         'baseline_year': baseline_year,
         'baseline_tco2e': round(baseline_tco2e, 3),
         'target_year': target_year,
@@ -308,5 +323,5 @@ def compute_target_progress(baseline_year, baseline_tco2e, current_tco2e, target
         'target_tco2e': round(target_tco2e, 3),
         'current_tco2e': round(current_tco2e, 3),
         'pct_of_path_walked': pct_of_path_walked,
-        'on_track': pct_of_path_walked is not None and pct_of_path_walked >= 0,
+        'on_track': on_schedule if on_schedule is not None else (pct_of_path_walked is not None and pct_of_path_walked >= 0),
     }

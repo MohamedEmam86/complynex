@@ -1,0 +1,40 @@
+{% extends 'carbon/_layout.html' %}
+{% set cx_active = 'carbon.uncertainty' %}
+{% set cx_period = p %}
+{% block title %}{{ _('Uncertainty') }} — ComplyNex{% endblock %}
+{% block cx_icon %}bi-plus-slash-minus{% endblock %}
+{% block cx_title %}{{ _('Uncertainty of the inventory') }} — {{ p.label }}{% endblock %}
+{% block cx_lead %}{{ _('How precise the total is, which source makes it least precise, and the basis of each assessment.') }}{% endblock %}
+{% block cx_about %}{{ cx.about(
+    _('Each source has two uncertainties: of the quantity (meter, bill, estimate) and of the emission factor. They combine for the source; independent sources combine for the total (GHG Protocol uncertainty guidance).'),
+    _('ISO 14064-1 asks for an uncertainty assessment and verifiers check it. The source with the largest uncertainty, not always the largest source, is where better data improves the inventory most.'),
+    _('For each source, the two percentages (95 per cent confidence) and their basis: meter accuracy class, invoice, the uncertainty published with the factor. Until then cautious defaults are used and marked.')) }}{% endblock %}
+{% block cx_body %}
+  {% set band_label = {'high': (_('High precision') ~ ' (≤ 5%)'), 'good': (_('Good') ~ ' (≤ 15%)'), 'fair': (_('Fair') ~ ' (≤ 30%)'), 'poor': (_('Poor') ~ ' (> 30%)')} %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="ecx-card p-3 h-100"><div class="small text-muted">{{ _('Inventory (location-based)') }}</div>
+      <div class="fs-4">{{ cx.t(u.total_tco2e) }} <span class="fs-6">± {{ cx.t(u.absolute_tco2e) }} tCO2e</span></div>
+      <div>{% if u.pct is not none %}± {{ u.pct }}% · <strong>{{ band_label.get(u.band, '-') }}</strong>{% else %}-{% endif %}</div></div></div>
+    <div class="col-md-4"><div class="ecx-card p-3 h-100"><div class="small text-muted">{{ _('Largest contributor to the uncertainty') }}</div>
+      {% if u.dominant %}<div class="fs-6"><strong>{{ u.dominant.activity }}</strong></div><div class="small">{{ u.dominant.share_of_variance }}% {{ _('of the variance') }}</div>
+        {% if u.largest and u.largest.code != u.dominant.code %}<div class="small text-muted">{{ _('Largest source by emissions:') }} {{ u.largest.activity }}</div>{% endif %}{% else %}-{% endif %}</div></div>
+    <div class="col-md-4"><div class="ecx-card p-3 h-100"><div class="small text-muted">{{ _('Sources still on default values') }}</div>
+      <div class="fs-4 {{ 'text-warning' if u.defaults_used else 'text-success' }}">{{ u.defaults_used }}</div>
+      <div class="small text-muted">{{ _('Defaults: quantity %(a)s with evidence, %(b)s without; factor %(f)s.', a='5%', b='20%', f='10%') }}</div></div></div>
+  </div>
+  <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>{{ _('Source') }}</th><th class="text-end">tCO2e</th><th class="text-end">{{ (_('Quantity') ~ ' ±%') }}</th><th class="text-end">{{ (_('Factor') ~ ' ±%') }}</th>
+      <th class="text-end">{{ (_('Combined') ~ ' ±%') }}</th><th class="text-end">± tCO2e</th><th class="text-end">{{ _('Share of variance') }}</th><th>{{ _('Basis') }}</th>{% if cb_can_edit and not locked %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for s in u.sources %}<tr>
+      <td>{{ cx.scope_tag(s.scope) }} {{ s.activity }} <span class="text-muted">({{ s.n }})</span></td><td class="text-end">{{ cx.t(s.tco2e) }}</td>
+      <td class="text-end">{{ s.activity_pct }}</td><td class="text-end">{{ s.factor_pct }}</td><td class="text-end">{{ s.pct }}{% if s.beyond_first_order %} <span class="badge bg-warning text-dark" title="{{ _('Above about 60 per cent the simple propagation used here understates the uncertainty: improve the data or use a Monte Carlo analysis.') }}">!</span>{% endif %}</td><td class="text-end">{{ cx.t(s.absolute) }}</td>
+      <td class="text-end">{{ s.share_of_variance if s.share_of_variance is not none else '-' }}</td>
+      <td>{% if s.assessed %}{{ s.note }}{% else %}<span class="badge bg-warning text-dark">{{ _('default') }}</span>{% endif %}</td>
+      {% if cb_can_edit and not locked %}<td><form method="post" class="d-flex flex-wrap gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="factor_code" value="{{ s.code }}">
+        <input name="activity_pct" value="{{ s.activity_pct }}" class="form-control form-control-sm" style="width:4.5rem" aria-label="{{ (_('Quantity') ~ ' ±%') }}">
+        <input name="factor_pct" value="{{ s.factor_pct }}" class="form-control form-control-sm" style="width:4.5rem" aria-label="{{ (_('Factor') ~ ' ±%') }}">
+        <input name="note" value="{{ s.note or '' }}" class="form-control form-control-sm" style="width:12rem" placeholder="{{ _('basis of the assessment') }}" aria-label="{{ _('Basis') }}" required>
+        <button class="btn btn-sm btn-outline-primary">{{ _('Save') }}</button></form></td>{% endif %}
+    </tr>{% else %}<tr><td colspan="9">{{ cx.empty('bi-inbox', _('No activity data for this period.'), none) }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <p class="small text-muted">{{ _('Method: per source, combined = √(quantity² + factor²); for the total, ± = √(Σ (source × combined)²), sources grouped by emission factor so one factor shared by several sites is treated as fully correlated. Market-based lines and gases disclosed separately are not included.') }}</p>
+{% endblock %}
