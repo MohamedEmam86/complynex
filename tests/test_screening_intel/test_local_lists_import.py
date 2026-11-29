@@ -350,3 +350,40 @@ def test_add_new_only_leaves_existing_rows_untouched(tmp_path):
     finally:
         conn.rollback()
         conn.close()
+
+
+@needs_db
+def test_add_new_only_apply_updates_labels_lifts_and_keeps_rows(tmp_path):
+    import psycopg2
+    from config import Config
+    from screening.local_lists import importer as I
+    conn = psycopg2.connect(**Config.POSTGRES_CONFIG)
+    try:
+        c = conn.cursor()
+        c.execute("SELECT count(*) FROM local_list_records")
+        if c.fetchone()[0]:
+            pytest.skip('the scratch database already holds imported records')
+        rows = [_pp('اختبار سين شين', NID_A, '50', 2030), _pp('اختبار صاد ضاد', NID_C, '51', 2030)]
+        p1 = W.parse(_workbook(str(tmp_path / 'one.xlsx'), rows, fiu_rows=[], un_rows=[]))
+        pl1 = I.plan_add_new(conn, p1, I.plan(conn, p1))
+        assert pl1['totals']['new_persons'] == 2
+        I.apply(conn, p1, pl1, 'one.xlsx', 'a' * 64, commit=False)
+        lifted = rows + [_pp('اختبار سين شين', NID_A, '50', 2030, lift=True, date=dt.datetime(2030, 4, 1))]
+        p2 = W.parse(_workbook(str(tmp_path / 'two.xlsx'), lifted, fiu_rows=[], un_rows=[]))
+        plain = I.plan_add_new(conn, p2, I.plan(conn, p2))
+        assert plain['totals']['tracked_changes_not_applied'] == 1 and plain['totals']['lifted'] == 0
+        pl2 = I.plan_add_new(conn, p2, I.plan(conn, p2), apply_updates=True)
+        assert pl2['totals']['lifted'] == 1 and pl2['totals']['new'] == 0 and pl2['totals']['changes'] == 1
+        I.apply(conn, p2, pl2, 'two.xlsx', 'b' * 64, commit=False)
+        c.execute("""SELECT is_active, legal_status, legal_status_note FROM internal_blacklist
+                     WHERE source = 'LOCAL_LISTS' AND national_id = %s""", (NID_A,))
+        row = c.fetchone()
+        assert row[:2] == (1, 'LIFTED') and row[2]                                # kept active, labelled
+        c.execute("SELECT is_active, legal_status FROM internal_blacklist WHERE source = 'LOCAL_LISTS' AND national_id = %s",
+                  (NID_C,))
+        assert c.fetchone() == (1, None)
+        again = I.plan_add_new(conn, p2, I.plan(conn, p2), apply_updates=True)
+        assert again['totals']['changes'] == 0                                    # idempotent
+    finally:
+        conn.rollback()
+        conn.close()

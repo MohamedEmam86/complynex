@@ -286,7 +286,9 @@ def plan(conn, parsed, allow_shrink=False, allow_unknown=False, shrink_pct=SHRIN
 DUP_REASONS = ('national_id', 'passport', 'un_reference', 'name', 'in_workbook')
 SCREENABLE_SOURCES = ('emlcu', 'un', 'internal_blacklist')
 ADD_KEYS = ('new_persons', 'new_entities', 'skipped_lifted') + tuple(f'dup_{r}' for r in DUP_REASONS) + \
-    ('adopted_linked', 'un_skipped', 'unchanged', 'tracked_changes_not_applied')
+    ('adopted_linked', 'un_skipped', 'unchanged', 'tracked_changes_not_applied', 'lifted', 'relisted', 'changed')
+# apply_updates: on records this importer already tracks, a lift («إنهاء أثر»: the row stays active, labelled), a
+# relisting and a content change are applied too. Nothing is ever removed in this mode.
 _REF_KEYS = ('un_reference', 'reference_number', 'reference', 'un_ref', 'ref')
 
 
@@ -400,7 +402,7 @@ def screenable_index(conn):
     return idx
 
 
-def plan_add_new(conn, parsed, base, include_un=False):
+def plan_add_new(conn, parsed, base, include_un=False, apply_updates=False):
     """Turn a full plan into the add-new-only plan (writes nothing)."""
     idx = screenable_index(conn)
     batch = Screenable()
@@ -431,6 +433,9 @@ def plan_add_new(conn, parsed, base, include_un=False):
         elif ch == 'UNCHANGED':
             items.append(it)
             bump(cat, 'unchanged')
+        elif apply_updates and ch in ('LIFTED', 'RELISTED', 'CHANGED') and rec is not None and rec['kind'] != 'UN':
+            items.append(it)
+            bump(cat, ch.lower())
         else:
             bump(cat, 'tracked_changes_not_applied')
     totals = {k: sum(c[k] for c in counts.values()) for k in ADD_KEYS}
@@ -438,12 +443,13 @@ def plan_add_new(conn, parsed, base, include_un=False):
     totals['skipped_duplicate'] = sum(totals[f'dup_{r}'] for r in DUP_REASONS)
     totals['records'] = len(parsed['records'])
     totals['added'], totals['adopted'] = totals['new'], totals['adopted_linked']
-    totals['changes'] = totals['new'] + totals['adopted_linked']
+    totals['changes'] = totals['new'] + totals['adopted_linked'] + totals['lifted'] + totals['relisted'] + \
+        totals['changed']
     blocking = [r for r in base['reasons'] if not any(r.startswith(f"{W.KIND_LABEL.get(s['kind'], s['kind'])} / ")
                                                        for s in base['shrink'])]
     blocking = [r for r in blocking if r in base['blocking']]     # nothing is removed in this mode: no shrink stop
     return dict(base, items=items, counts=counts, totals=totals, mode='add_new_only', blocking=blocking,
-                blocked=bool(blocking), include_un=bool(include_un))
+                blocked=bool(blocking), include_un=bool(include_un), apply_updates=bool(apply_updates))
 
 
 def verify_new(conn, import_id, n=10):
@@ -820,7 +826,7 @@ def post_sync(link=True):
 def run(conn, path, do_apply=False, user_id=None, trigger='cli', allow_shrink=False, allow_unknown=False,
         shrink_pct=SHRINK_PCT, shrink_min=SHRINK_MIN, lifted_mode='history', retire_legacy=False,
         adopt_legacy=True, sync=True, file_name=None, commit=True, add_new_only=False, include_un=False,
-        verify=10):
+        verify=10, apply_updates=False):
     """Parse, plan and (when do_apply) write. Returns a summary made of counts only (no names).
     add_new_only: existing rows are only linked, lifted and already-screenable records are not added, UN
     sheets are skipped unless include_un; after the import `verify` added names are screened (counts)."""
@@ -830,7 +836,7 @@ def run(conn, path, do_apply=False, user_id=None, trigger='cli', allow_shrink=Fa
     pl = plan(conn, parsed, allow_shrink=allow_shrink, allow_unknown=allow_unknown, shrink_pct=shrink_pct,
               shrink_min=shrink_min, adopt_legacy=adopt_legacy)
     if add_new_only:
-        pl = plan_add_new(conn, parsed, pl, include_un=include_un)
+        pl = plan_add_new(conn, parsed, pl, include_un=include_un, apply_updates=apply_updates)
         retire_legacy = False
     conn.rollback()
     out = summary(parsed, pl)

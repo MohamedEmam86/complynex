@@ -22,7 +22,7 @@ entities, UN sheets) into the internal list with a precise diff against the prev
     python scripts/import_local_lists.py <workbook.xlsx>                  # dry run: counts only
     python scripts/import_local_lists.py <workbook.xlsx> --apply          # write (one transaction)
     python scripts/import_local_lists.py <workbook.xlsx> --apply --allow-shrink   # a sheet shrank on purpose
-    python scripts/import_local_lists.py <workbook.xlsx> --add-new-only [--apply] [--include-un]
+    python scripts/import_local_lists.py <workbook.xlsx> --add-new-only [--apply] [--include-un] [--apply-updates]
         # existing rows are only linked (never changed), lifted records and records already screenable
         # (internal list, EMLCU, UN feed: same national ID / passport / UN reference / name) are not added
 
@@ -113,6 +113,9 @@ def main():
     ap.add_argument('--include-un', action='store_true',
                     help='with --add-new-only: also add UN-sheet records not already in the UN feed (default: skipped)')
     ap.add_argument('--verify', type=int, default=10, help='names screened after an add-new-only import (0: none)')
+    ap.add_argument('--apply-updates', action='store_true',
+                    help='with --add-new-only: also apply lifts (row kept active, labelled «إنهاء أثر»), relistings '
+                         'and content changes of records already tracked; nothing is removed')
     a = ap.parse_args()
     if not os.path.isfile(a.path):
         print('file not found')
@@ -125,7 +128,8 @@ def main():
         out = I.run(conn, a.path, do_apply=a.apply, user_id=a.user_id, trigger='cli', allow_shrink=a.allow_shrink,
                     allow_unknown=a.allow_unknown, shrink_pct=a.shrink_pct, shrink_min=a.shrink_min,
                     lifted_mode=a.lifted, retire_legacy=a.retire_legacy, adopt_legacy=not a.no_adopt,
-                    sync=not a.no_sync, add_new_only=a.add_new_only, include_un=a.include_un, verify=a.verify)
+                    sync=not a.no_sync, add_new_only=a.add_new_only, include_un=a.include_un, verify=a.verify,
+                    apply_updates=a.add_new_only and a.apply_updates)
     except I.ImportBusy as e:
         print(f'STOP: {e}')
         return 2
