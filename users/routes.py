@@ -313,6 +313,11 @@ def update_role(user_id):
         flash(gettext('Cannot change your own role.'), 'warning')
         return redirect(url_for('users.list_users'))
         
+    target = User.get_by_id(user_id)
+    if target is None or (getattr(target, 'role', '') or '') == 'superadmin':
+        flash(gettext('The platform superadmin role cannot be changed here.'), 'warning')
+        return redirect(url_for('users.list_users'))
+
     new_role = request.form.get('role')
     if new_role not in ['admin', 'compliance_officer', 'manager', 'employee']:
         flash(gettext('Invalid role selected.'), 'danger')

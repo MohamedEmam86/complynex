@@ -169,8 +169,8 @@ class User(UserMixin):
         return self.role in ['admin', 'superadmin', 'compliance_officer', 'compliance_manager']
 
     def can_manage_users(self):
-        """Check if user can add/edit/delete other users."""
-        return self.role in ['admin', 'compliance_officer']
+        """Check if user can add/edit/delete other users (the instance superadmin included)."""
+        return self.role in ['superadmin', 'admin', 'compliance_officer']
     
     def is_manager(self):
         """Check if user can perform manager actions."""

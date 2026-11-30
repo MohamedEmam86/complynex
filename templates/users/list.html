@@ -41,7 +41,7 @@
                         </td>
                         <td>{{ user.email }}</td>
                         <td>
-                            {% if current_user.is_admin() and user.id != current_user.id %}
+                            {% if current_user.is_admin() and user.id != current_user.id and user.role != 'superadmin' %}
                             <form action="{{ url_for('users.update_role', user_id=user.id) }}" method="POST" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <select name="role" class="form-select border-0 shadow-sm {% if user.role == 'admin' %}bg-danger text-white{% elif user.role == 'compliance_officer' %}bg-warning text-dark{% elif user.role == 'manager' %}bg-info text-dark{% else %}bg-secondary text-white{% endif %}" style="width: auto; display: inline-block; font-size: 0.75rem; font-weight: 700; border-radius: 0.25rem; padding: 0.25em 0.4em;" data-auto-submit="true">
@@ -52,8 +52,8 @@
                                 </select>
                             </form>
                             {% else %}
-                            <span class="badge {% if user.role == 'admin' %}bg-danger{% elif user.role == 'compliance_officer' %}bg-warning text-dark{% elif user.role == 'manager' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
-                                {% if user.role == 'admin' %}Admin{% elif user.role == 'compliance_officer' %}Compliance{% elif user.role == 'manager' %}Manager{% else %}Employee{% endif %}
+                            <span class="badge {% if user.role == 'superadmin' %}bg-dark{% elif user.role == 'admin' %}bg-danger{% elif user.role == 'compliance_officer' %}bg-warning text-dark{% elif user.role == 'manager' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                                {% if user.role == 'superadmin' %}{{ _('Super Admin') }}{% elif user.role == 'admin' %}Admin{% elif user.role == 'compliance_officer' %}Compliance{% elif user.role == 'manager' %}Manager{% else %}Employee{% endif %}
                             </span>
                             {% endif %}
                         </td>
