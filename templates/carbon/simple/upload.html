@@ -1,0 +1,87 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% block cs_body %}
+<div class="cs-phone">
+{% if not site %}
+  {# step 0: which branch (only when the user has several) #}
+  <div class="cs-muted">{{ _('Step 1 of 3') }}</div>
+  <h1 class="cs-h1">{{ _('Which branch is the bill for?') }}</h1>
+  {% for s in sites %}
+  <a class="cs-site" href="{{ url_for('carbon.simple_upload', period=p.id, site=s.id, kind=kind, month=month) }}"><b>{{ s.name }}</b></a>
+  {% else %}
+  <div class="cs-note cs-note-plain">{{ _('No branch is assigned to you yet. Ask your coordinator or the consultant.') }}</div>
+  {% endfor %}
+
+{% elif not kind %}
+  {# step 1: the type of bill #}
+  <div class="d-flex justify-content-between cs-muted"><span>{{ site.name }}</span><span>{{ _('Step 1 of 3') }}</span></div>
+  <h1 class="cs-h1">{{ _('What is this bill for?') }}</h1>
+  <div class="cs-kinds">
+    {% for k in ['electricity', 'fuel', 'generator', 'gas', 'ac'] %}
+    <a class="cs-kind" href="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, kind=k, month=month) }}"><i class="bi {{ m.kind_icon(k) }}"></i>{{ m.kind_label(k) }}</a>
+    {% endfor %}
+    <a class="cs-kind" href="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, kind='other', month=month) }}"><i class="bi bi-receipt"></i>{{ _('Not sure') }}</a>
+  </div>
+  <div class="cs-note cs-note-plain">{{ _('Cannot find the type? Choose "Not sure": photograph the bill and the consultant decides.') }}</div>
+
+{% else %}
+  {# step 2: photo, month and the figure #}
+  {% set reads = kind not in ('ac', 'other') %}
+  <div class="d-flex justify-content-between cs-muted">
+    <a href="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, month=month) }}">{{ _('Back') }}</a>
+    <span>{{ _('Step 2 of 3') }} · {{ m.kind_label(kind) }} · {{ site.name }}</span></div>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, kind=kind) }}" class="cs-phone" id="cs-upload">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> {{ _('Photograph the bill') }}
+      <input id="cs-photo" type="file" name="photo" accept="image/jpeg,image/png,application/pdf" capture="environment" required></label>
+
+    <div>
+      <label class="form-label fw-bold" for="cs-month">{{ _('Month of the bill') }}</label>
+      <select id="cs-month" name="month_from" class="form-select form-select-lg" required>
+        {% for mo in months|reverse %}<option value="{{ mo.strftime('%Y-%m') }}" {{ 'selected' if (form.month_from or month) == mo.strftime('%Y-%m') }}>{{ m.month_name(mo) }} {{ mo.year }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <label class="cs-option"><input type="checkbox" name="multi" value="1" data-cs-toggle="cs-multi" {{ 'checked' if form.multi }}>
+      <i class="bi bi-calendar3"></i> {{ _('The bill covers more than one month') }}</label>
+    <div id="cs-multi" class="{{ '' if form.multi else 'cs-hidden' }}">
+      <label class="form-label" for="cs-month-to">{{ _('Until (last month on the bill)') }}</label>
+      <select id="cs-month-to" name="month_to" class="form-select">
+        <option value="">-</option>
+        {% for mo in months|reverse %}<option value="{{ mo.strftime('%Y-%m') }}" {{ 'selected' if form.month_to == mo.strftime('%Y-%m') }}>{{ m.month_name(mo) }} {{ mo.year }}</option>{% endfor %}
+      </select>
+      <div class="cs-muted mt-1">{{ _('The figure is shared over the months by their number of days.') }}</div>
+    </div>
+
+    {% if reads %}
+      {% if kind == 'fuel' %}
+      <div class="fw-bold">{{ _('What is written on the receipt?') }}</div>
+      <div class="cs-seg">
+        <label><input type="radio" name="fuel_by" value="litres" data-cs-fuel="litres" {{ 'checked' if form.fuel_by != 'amount' }}> {{ _('Litres') }}</label>
+        <label><input type="radio" name="fuel_by" value="amount" data-cs-fuel="amount" {{ 'checked' if form.fuel_by == 'amount' }}> {{ _('Only the amount in EGP') }}</label>
+      </div>
+      <div id="cs-amount" class="{{ '' if form.fuel_by == 'amount' else 'cs-hidden' }}">
+        <div class="cs-big-input"><input type="text" inputmode="decimal" name="amount_egp" value="{{ form.amount_egp or '' }}" aria-label="{{ _('Amount in EGP') }}" autocomplete="off"><span>{{ _('EGP') }}</span></div>
+        <div class="cs-muted mt-1">{{ _('The consultant converts it to litres with the fuel price of that month.') }}</div>
+      </div>
+      {% endif %}
+      <div id="cs-qty" class="{{ 'cs-hidden' if form.fuel_by == 'amount' or form.help }}">
+        {% if kind == 'electricity' %}<div class="cs-sketch" aria-hidden="true"><i></i><i class="w8"></i><i class="w6"></i>
+          <div class="cs-sketch-hit"><span>{{ _('Consumption (kWh)') }}</span><span dir="ltr">2,480</span></div><i class="w5"></i></div>{% endif %}
+        <div class="fw-bold mb-1">{% if kind == 'electricity' %}{{ _('Write the "consumption" figure from the bill (kWh), not the amount in EGP.') }}{% else %}{{ _('Write the quantity from the bill.') }}{% endif %}</div>
+        <div class="cs-big-input"><input type="text" inputmode="decimal" name="quantity" value="{{ form.quantity or '' }}" aria-label="{{ _('Quantity') }}" autocomplete="off"><span>{{ m.kind_unit(kind) }}</span></div>
+        {% if ref %}<div class="cs-note cs-note-plain mt-2">{{ _('For comparison: %(q)s %(u)s in %(mo)s %(y)s.', q='{:,.0f}'.format(ref[0]), u=m.kind_unit(kind), mo=m.month_name(ref[1]), y=ref[1].year) }}</div>{% endif %}
+      </div>
+      <label class="cs-option"><input type="checkbox" name="help" value="1" data-cs-help {{ 'checked' if form.help }}>
+        <i class="bi bi-question-circle"></i> {{ _('I cannot find the consumption') }}<small>{{ _('the photo goes to the consultant') }}</small></label>
+    {% else %}
+      <div class="cs-note cs-note-help">{{ _('No figure needed: the consultant reads this bill from the photo and records it.') }}</div>
+    {% endif %}
+
+    <textarea name="note" class="form-control" rows="2" placeholder="{{ _('Note (optional)') }}">{{ form.note or '' }}</textarea>
+    <button class="cs-btn cs-btn-primary cs-btn-block" type="submit">{{ _('Save') }}</button>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

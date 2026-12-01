@@ -1,0 +1,16 @@
+{#- Labels of the simple carbon pages (import as m). -#}
+{% macro kind_label(k) -%}{{ {'electricity': _('Electricity'), 'fuel': _('Petrol / diesel'), 'generator': _('Generator diesel'),
+   'gas': _('Natural gas'), 'ac': _('AC maintenance')}.get(k, _('Other bill')) }}{%- endmacro %}
+{% macro kind_icon(k) -%}{{ {'electricity': 'bi-lightning-charge', 'fuel': 'bi-fuel-pump', 'generator': 'bi-plug',
+   'gas': 'bi-fire', 'ac': 'bi-snow'}.get(k, 'bi-receipt') }}{%- endmacro %}
+{% macro kind_unit(k) -%}{{ {'electricity': _('kWh'), 'fuel': _('litres'), 'generator': _('litres'), 'gas': _('cubic metres'),
+   'ac': _('kg')}.get(k, '') }}{%- endmacro %}
+{% macro month_name(m) -%}{{ [_('January'), _('February'), _('March'), _('April'), _('May'), _('June'), _('July'), _('August'),
+   _('September'), _('October'), _('November'), _('December')][m.month - 1] }}{%- endmacro %}
+{% macro cell_label(st) -%}{{ {'done': _('Uploaded'), 'zero': _('Uploaded'), 'no_evidence': _('Photo missing'), 'missing': _('Upload it'),
+   'help': _('With the consultant'), 'returned': _('Returned to you'), 'not_applicable': _('No bill'),
+   'out_of_boundary': _('Not counted')}.get(st, st) }}{%- endmacro %}
+{% macro stage_label(i) -%}{{ [_('Collecting bills'), _('Consultant review'), _('Management approval'), _('Independent verifier'),
+   _('Submission & offset')][i - 1] }}{%- endmacro %}
+{% macro stage_who(i) -%}{{ [_('You'), _('Your consultant'), _('Responsible manager'), _('Accredited independent verifier'),
+   _('The regulator')][i - 1] }}{%- endmacro %}

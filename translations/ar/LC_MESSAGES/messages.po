@@ -47092,3 +47092,615 @@ msgstr "اذكر أين قيس الخفض المحقق (عداد، فواتير 
 
 msgid "write the basis of the assessment (meter accuracy class, invoice, factor source)"
 msgstr "اكتب أساس التقييم (فئة دقة العداد، الفاتورة، مصدر المعامل)"
+
+# carbon: simple company pages and review queue (r18)
+#, python-format
+msgid "Hello, %(name)s"
+msgstr "أهلًا يا %(name)s"
+
+#, python-format
+msgid "%(n)s bills left to finish the bill-collection stage."
+msgstr "فاضل %(n)s فاتورة عشان تخلصوا مرحلة جمع الفواتير."
+
+msgid "All expected bills are in."
+msgstr "كل الفواتير المطلوبة اترفعت."
+
+msgid "No bill is expected yet: add the branches and what each one uses."
+msgstr "لسه مفيش فواتير مطلوبة: ضيفوا الفروع وكل فرع بيستخدم إيه."
+
+#, python-format
+msgid "Submission to the regulator: %(d)s"
+msgstr "ميعاد التقديم للهيئة: %(d)s"
+
+msgid "Bills you collected"
+msgstr "الفواتير اللي جمّعتوها"
+
+#, python-format
+msgid "%(a)s of %(b)s bills"
+msgstr "%(a)s من %(b)s فاتورة"
+
+msgid "bills required"
+msgstr "فاتورة مطلوبة"
+
+msgid "Current stage:"
+msgstr "المرحلة الحالية:"
+
+msgid "After collection: consultant review, management approval and the independent verifier."
+msgstr "بعد الجمع لسه فيه: مراجعة الاستشاري، موافقة الإدارة، والمُحقِّق المستقل."
+
+msgid "What you need to do now"
+msgstr "المطلوب منكم دلوقتي"
+
+#, python-format
+msgid "%(n)s items"
+msgstr "%(n)s حاجات"
+
+msgid "The consultant returned a bill"
+msgstr "الاستشاري رجّع فاتورة"
+
+msgid "See what is needed"
+msgstr "شوف المطلوب"
+
+msgid "No bill for this month yet"
+msgstr "الشهر ده لسه مالوش فاتورة"
+
+msgid "Upload the bill"
+msgstr "ارفع الفاتورة"
+
+msgid "Bill photo"
+msgstr "صورة الفاتورة"
+
+msgid "The figure is in, but the photo of the bill is not"
+msgstr "الرقم اتكتب، بس صورة الفاتورة ما اترفعتش"
+
+msgid "Nothing is waiting for you. The consultant takes it from here."
+msgstr "مفيش حاجة مستنياكم. الاستشاري هيكمّل من هنا."
+
+msgid "Nothing to do yet."
+msgstr "لسه مفيش مطلوب."
+
+#, python-format
+msgid "%(n)s more — see each branch"
+msgstr "%(n)s كمان — شوف كل فرع"
+
+#, python-format
+msgid "%(n)s bills are with the consultant (you asked for help): they count once the consultant enters them."
+msgstr "%(n)s فاتورة عند الاستشاري (طلبتوا مساعدة): بتتحسب لما الاستشاري يدخّلها."
+
+msgid "The file on its way to the regulator"
+msgstr "رحلة الملف للهيئة"
+
+#, python-format
+msgid "Like tracking a parcel: you are at step %(n)s"
+msgstr "زي تتبّع الشحنة: إنتو في الخطوة %(n)s"
+
+msgid "Electricity"
+msgstr "كهربا"
+
+msgid "Petrol / diesel"
+msgstr "بنزين / سولار"
+
+msgid "Generator diesel"
+msgstr "سولار المولّد"
+
+msgid "Natural gas"
+msgstr "غاز طبيعي"
+
+msgid "AC maintenance"
+msgstr "صيانة تكييف"
+
+msgid "Other bill"
+msgstr "فاتورة تانية"
+
+msgid "kWh"
+msgstr "كيلووات ساعة"
+
+msgid "litres"
+msgstr "لتر"
+
+msgid "cubic metres"
+msgstr "متر مكعب"
+
+msgid "kg"
+msgstr "كجم"
+
+msgid "January"
+msgstr "يناير"
+
+msgid "February"
+msgstr "فبراير"
+
+msgid "March"
+msgstr "مارس"
+
+msgid "April"
+msgstr "أبريل"
+
+msgid "May"
+msgstr "مايو"
+
+msgid "June"
+msgstr "يونيو"
+
+msgid "July"
+msgstr "يوليو"
+
+msgid "August"
+msgstr "أغسطس"
+
+msgid "September"
+msgstr "سبتمبر"
+
+msgid "October"
+msgstr "أكتوبر"
+
+msgid "November"
+msgstr "نوفمبر"
+
+msgid "December"
+msgstr "ديسمبر"
+
+msgid "Photo missing"
+msgstr "الصورة ناقصة"
+
+msgid "Upload it"
+msgstr "ارفعها"
+
+msgid "With the consultant"
+msgstr "عند الاستشاري"
+
+msgid "Returned to you"
+msgstr "راجعة ليك"
+
+msgid "No bill"
+msgstr "مفيش فاتورة"
+
+msgid "Not counted"
+msgstr "مش محسوبة"
+
+msgid "Collecting bills"
+msgstr "جمع الفواتير"
+
+msgid "Consultant review"
+msgstr "مراجعة الاستشاري"
+
+msgid "Management approval"
+msgstr "موافقة الإدارة"
+
+msgid "Independent verifier"
+msgstr "المُحقِّق المستقل"
+
+msgid "Submission & offset"
+msgstr "التقديم والتعويض"
+
+msgid "Integrys"
+msgstr "انتيجريس"
+
+msgid "Responsible manager"
+msgstr "المدير المسؤول"
+
+msgid "Body accredited by the FRA"
+msgstr "جهة معتمدة من الهيئة"
+
+msgid "Financial Regulatory Authority"
+msgstr "الهيئة العامة للرقابة المالية"
+
+msgid "Sent to the consultant"
+msgstr "اتبعتت للاستشاري"
+
+msgid "The photo is saved on the bill"
+msgstr "الصورة اتحفظت على الفاتورة"
+
+msgid "The consultant enters the figure and answers you here"
+msgstr "الاستشاري هيحدد الرقم ويرد عليكم هنا"
+
+msgid "This bill is not in the total until the consultant enters it."
+msgstr "الفاتورة دي مش داخلة في الإجمالي لحد ما الاستشاري يحدد الرقم."
+
+msgid "Its status in the branches: \"With the consultant\""
+msgstr "حالتها في الفروع: «عند الاستشاري»"
+
+msgid "Done, saved"
+msgstr "تمام، اتحفظت"
+
+msgid "This bill means roughly"
+msgstr "الفاتورة دي معناها تقريبًا"
+
+msgid "tonnes of carbon"
+msgstr "طن كربون"
+
+msgid "An estimate: the consultant reviews it"
+msgstr "رقم تقريبي، والاستشاري هيراجعه"
+
+msgid "This figure is far from the usual one for this branch. If the bill covers two months, say so; otherwise the consultant checks it."
+msgstr "الرقم ده بعيد عن المعتاد للفرع ده. لو الفاتورة بتغطي شهرين قول كده، وإلا الاستشاري هيراجعه."
+
+#, python-format
+msgid "%(site)s is complete for %(mo)s"
+msgstr "%(site)s بقى كامل لشهر %(mo)s"
+
+msgid "Upload another bill"
+msgstr "ارفع فاتورة تانية"
+
+msgid "Nothing is expected from this branch yet. The consultant adds what it uses (electricity, fuel, generator...)."
+msgstr "لسه مفيش مطلوب من الفرع ده. الاستشاري بيضيف الفرع بيستخدم إيه (كهربا، بنزين، مولّد...)."
+
+msgid "Confirm there was no bill for this month? Your name and the date are recorded."
+msgstr "تأكد إن مكانش فيه فاتورة الشهر ده؟ اسمك والتاريخ هيتسجّلوا."
+
+msgid "No bill this month"
+msgstr "مفيش فاتورة الشهر ده"
+
+msgid "figure without photo"
+msgstr "رقم من غير صورة"
+
+msgid "photo + figure"
+msgstr "صورة + رقم"
+
+msgid "you asked for help; not in the total yet"
+msgstr "طلبتوا مساعدة، مش داخلة في الإجمالي لسه"
+
+msgid "confirmed by the branch, with name and date"
+msgstr "أكّدها مسؤول الفرع، ومتسجّل مين وإمتى"
+
+msgid "Needs your review"
+msgstr "محتاج مراجعتك"
+
+msgid "Bills the branches asked help with, figures far from the usual, and monthly entries without their bill. Enter the figure, keep it, or send it back to the branch with a reason."
+msgstr "فواتير الفروع طلبت فيها مساعدة، وأرقام بعيدة عن المعتاد، وقيود شهرية من غير فاتورتها. حدّد الرقم، أو سيبه زي ما هو، أو رجّعه للفرع بسبب واضح."
+
+msgid "The photo is not clear"
+msgstr "الصورة مش واضحة"
+
+msgid "Wrong month"
+msgstr "الشهر غلط"
+
+msgid "The figure does not match the photo"
+msgstr "الرقم مش مطابق للصورة"
+
+msgid "A page of the bill is missing"
+msgstr "الفاتورة ناقصة صفحة"
+
+msgid "Another reason"
+msgstr "سبب تاني"
+
+msgid "The branch cannot find the consumption"
+msgstr "الفرع مش قادر يحدد الاستهلاك"
+
+msgid "Only the amount in EGP"
+msgstr "المبلغ بالجنيه بس"
+
+msgid "Type of bill unknown"
+msgstr "نوع الفاتورة مش معروف"
+
+msgid "AC maintenance: gas type and kg to read"
+msgstr "صيانة تكييف: نوع الغاز والكمية بالكيلو"
+
+msgid "No emission source chosen for this kind and site"
+msgstr "مفيش مصدر انبعاث متحدد للنوع ده في الفرع ده"
+
+msgid "Help asked"
+msgstr "طلب مساعدة"
+
+msgid "Unusual figure"
+msgstr "رقم غير معتاد"
+
+msgid "usual about"
+msgstr "المعتاد حوالي"
+
+msgid "Recorded without the bill — attach it"
+msgstr "متسجّل من غير الفاتورة — ارفقها"
+
+msgid "Nothing is waiting for you."
+msgstr "مفيش حاجة مستنياك."
+
+msgid "Which source a bill of each kind is recorded with"
+msgstr "كل نوع فاتورة بيتسجّل على أنهي مصدر"
+
+#, python-format
+msgid "Uploaded by %(n)s on %(d)s"
+msgstr "رفعها %(n)s يوم %(d)s"
+
+msgid "Open the bill (PDF)"
+msgstr "افتح الفاتورة (PDF)"
+
+msgid "Photo of the bill"
+msgstr "صورة الفاتورة"
+
+msgid "No photo"
+msgstr "مفيش صورة"
+
+#, python-format
+msgid "Recorded: %(q)s %(u)s. Usual for this site: about %(r)s."
+msgstr "المسجّل: %(q)s %(u)s. المعتاد للفرع ده: حوالي %(r)s."
+
+msgid "Keep the figure"
+msgstr "سيب الرقم زي ما هو"
+
+msgid "Enter the figure and add it to the total"
+msgstr "حدّد الرقم وضيفه للإجمالي"
+
+msgid "Or correct the figure"
+msgstr "أو صحّح الرقم"
+
+msgid "Emission source"
+msgstr "مصدر الانبعاث"
+
+msgid "Quantity in the source unit"
+msgstr "الكمية بوحدة المصدر"
+
+msgid "First month"
+msgstr "أول شهر"
+
+msgid "Note (e.g. litres from the amount at the price of the month)"
+msgstr "ملاحظة (مثلًا: اللترات محسوبة من المبلغ بسعر الشهر)"
+
+msgid "Record and add to the total"
+msgstr "سجّل وضيفه للإجمالي"
+
+msgid "Or send it back to the branch"
+msgstr "أو رجّعها للفرع"
+
+msgid "Write exactly what the branch should do"
+msgstr "اكتب للفرع المطلوب بالظبط"
+
+msgid "Return to the branch"
+msgstr "رجّعها للفرع"
+
+msgid "Every decision here (record, keep, return) is logged with who, when and why."
+msgstr "كل قرار هنا (تسجيل، إبقاء، رجوع) بيتسجّل بمين وإمتى والسبب."
+
+msgid "Choose an item on the list."
+msgstr "اختار حاجة من القايمة."
+
+#, python-format
+msgid "%(n)s bills are still missing for your branches."
+msgstr "لسه ناقص %(n)s فاتورة لفروعك."
+
+msgid "All your bills are in. Thank you."
+msgstr "كل فواتيرك اترفعت. شكرًا."
+
+msgid "Upload a bill"
+msgstr "ارفع فاتورة"
+
+msgid "Returned to you by the consultant"
+msgstr "الاستشاري رجّعهالك"
+
+msgid "No branch is assigned to you yet. Ask your coordinator or the consultant."
+msgstr "لسه مفيش فرع متسجّل باسمك. اسأل المنسّق أو الاستشاري."
+
+#, python-format
+msgid "Your branches (%(n)s)"
+msgstr "فروعكم (%(n)s)"
+
+#, python-format
+msgid "%(n)s missing"
+msgstr "ناقص %(n)s"
+
+msgid "Responsible:"
+msgstr "المسؤول:"
+
+msgid "nobody yet"
+msgstr "لسه محدش"
+
+msgid "No branch yet. The consultant adds the branches with you."
+msgstr "لسه مفيش فروع. الاستشاري هيضيف الفروع معاكم."
+
+msgid "Upload a bill for this branch"
+msgstr "ارفع فاتورة للفرع ده"
+
+msgid "Bills of the branch, month by month"
+msgstr "فواتير الفرع شهر بشهر"
+
+#, python-format
+msgid "%(name)s gets a reminder of the missing bills."
+msgstr "%(name)s بيوصله تذكير بالفواتير الناقصة."
+
+msgid "Choose who is responsible for this branch to send reminders."
+msgstr "اختار مين المسؤول عن الفرع ده عشان التذكير يوصله."
+
+msgid "Send a reminder now"
+msgstr "ابعت تذكير دلوقتي"
+
+msgid "Responsible for this branch"
+msgstr "المسؤول عن الفرع ده"
+
+msgid "nobody"
+msgstr "محدش"
+
+msgid "Step 1 of 3"
+msgstr "1 من 3"
+
+msgid "Which branch is the bill for?"
+msgstr "الفاتورة دي لأنهي فرع؟"
+
+msgid "What is this bill for?"
+msgstr "الفاتورة دي بتاعة إيه؟"
+
+msgid "Not sure"
+msgstr "مش متأكد"
+
+msgid "Cannot find the type? Choose \"Not sure\": photograph the bill and the consultant decides."
+msgstr "مش لاقي النوع؟ اختار «مش متأكد» وصوّر الفاتورة، والاستشاري هيحددها."
+
+msgid "Step 2 of 3"
+msgstr "2 من 3"
+
+msgid "Photograph the bill"
+msgstr "صوّر الفاتورة"
+
+msgid "Month of the bill"
+msgstr "شهر الفاتورة"
+
+msgid "The bill covers more than one month"
+msgstr "الفاتورة بتغطي أكتر من شهر"
+
+msgid "Until (last month on the bill)"
+msgstr "لحد (آخر شهر في الفاتورة)"
+
+msgid "The figure is shared over the months by their number of days."
+msgstr "الرقم بيتقسم على الشهور حسب عدد أيام كل شهر."
+
+msgid "What is written on the receipt?"
+msgstr "الإيصال مكتوب فيه إيه؟"
+
+msgid "Litres"
+msgstr "عدد اللترات"
+
+msgid "Amount in EGP"
+msgstr "المبلغ بالجنيه"
+
+msgid "The consultant converts it to litres with the fuel price of that month."
+msgstr "الاستشاري هيحوّله لترات بسعر البنزين في الشهر ده."
+
+msgid "Consumption (kWh)"
+msgstr "الاستهلاك (ك.و.س)"
+
+msgid "Write the \"consumption\" figure from the bill (kWh), not the amount in EGP."
+msgstr "اكتب رقم «الاستهلاك» من الفاتورة (ك.و.س)، مش المبلغ بالجنيه."
+
+msgid "Write the quantity from the bill."
+msgstr "اكتب الكمية اللي في الفاتورة."
+
+#, python-format
+msgid "For comparison: %(q)s %(u)s in %(mo)s %(y)s."
+msgstr "للمقارنة: %(q)s %(u)s في %(mo)s %(y)s."
+
+msgid "I cannot find the consumption"
+msgstr "مش قادر أحدد الاستهلاك"
+
+msgid "the photo goes to the consultant"
+msgstr "الصورة تروح للاستشاري"
+
+msgid "No figure needed: the consultant reads this bill from the photo and records it."
+msgstr "مش محتاج تكتب رقم: الاستشاري هيقرا الفاتورة من الصورة ويسجّلها."
+
+msgid "Sources of simple bills"
+msgstr "مصادر الفواتير في الواجهة المبسّطة"
+
+msgid "A branch only says \"electricity\" or \"fuel\". When the site has not reported that kind before, its bill is recorded with the source chosen here. Without a choice, the bill waits for you in \"Needs your review\"."
+msgstr "الفرع بيقول «كهربا» أو «بنزين» بس. لو الفرع ماسجّلش النوع ده قبل كده، الفاتورة بتتسجّل على المصدر اللي تختاره هنا. من غير اختيار، الفاتورة بتستناك في «محتاج مراجعتك»."
+
+msgid "The consultant decides each time"
+msgstr "الاستشاري يحدد كل مرة"
+
+msgid "Carbon footprint"
+msgstr "البصمة الكربونية"
+
+msgid "My bills"
+msgstr "فواتيري"
+
+msgid "Consultant view"
+msgstr "شاشة الاستشاري"
+
+msgid "The consultant returned this bill to you"
+msgstr "الاستشاري رجّعلك الفاتورة دي"
+
+msgid "Figure recorded before:"
+msgstr "الرقم اللي اتكتب قبل كده:"
+
+msgid "Photograph the bill again"
+msgstr "صوّر الفاتورة تاني"
+
+msgid "Corrected figure (leave empty if it was right)"
+msgstr "الرقم الصح (سيبه فاضي لو كان صح)"
+
+msgid "Send"
+msgstr "ابعت"
+
+msgid "Take or choose a photo of the bill."
+msgstr "صوّر الفاتورة أو اختار صورتها."
+
+msgid "The photo must be JPG, PNG or PDF."
+msgstr "الصورة لازم تكون JPG أو PNG أو PDF."
+
+msgid "The file is not a valid photo or PDF."
+msgstr "الملف ده مش صورة أو PDF سليم."
+
+msgid "The photo is larger than 10 MB."
+msgstr "الصورة أكبر من 10 ميجا."
+
+msgid "Reminder sent."
+msgstr "التذكير اتبعت."
+
+msgid "Sent. The consultant will look at it."
+msgstr "اتبعتت. الاستشاري هيبص عليها."
+
+msgid "Recorded: no bill this month."
+msgstr "اتسجّل: مفيش فاتورة الشهر ده."
+
+#, python-format
+msgid "Recorded %(t)s tCO2e and added to the total."
+msgstr "اتسجّل %(t)s طن مكافئ ثاني أكسيد الكربون واتضاف للإجمالي."
+
+msgid "Kept as recorded."
+msgstr "اتساب زي ما هو."
+
+msgid "Returned to the branch."
+msgstr "رجعت للفرع."
+
+msgid "a bill cannot be for a future month"
+msgstr "الفاتورة ماينفعش تكون لشهر لسه ماجاش"
+
+msgid "choose the type of bill"
+msgstr "اختار نوع الفاتورة"
+
+msgid "choose the month of the bill"
+msgstr "اختار شهر الفاتورة"
+
+msgid "the last month is before the first month"
+msgstr "آخر شهر قبل أول شهر"
+
+msgid "write the amount on the receipt"
+msgstr "اكتب المبلغ اللي في الإيصال"
+
+msgid "write the consumption, or choose \"I cannot find the consumption\""
+msgstr "اكتب الاستهلاك، أو اختار «مش قادر أحدد الاستهلاك»"
+
+msgid "bill not found"
+msgstr "الفاتورة مش موجودة"
+
+msgid "this bill was already handled"
+msgstr "الفاتورة دي اتعاملت قبل كده"
+
+msgid "choose the emission source"
+msgstr "اختار مصدر الانبعاث"
+
+msgid "choose the reason"
+msgstr "اختار السبب"
+
+msgid "write what the branch should do"
+msgstr "اكتب المطلوب من الفرع"
+
+msgid "add a clearer photo or correct the figure"
+msgstr "ارفع صورة أوضح أو صحّح الرقم"
+
+msgid "this site has no responsible person yet"
+msgstr "الفرع ده لسه مالوش مسؤول"
+
+msgid "Company view"
+msgstr "واجهة الشركة"
+
+msgid "Last 6 months."
+msgstr "آخر 6 شهور."
+
+msgid "Show all months"
+msgstr "اعرض كل الشهور"
+
+msgid "Nothing expected yet"
+msgstr "لسه مفيش مطلوب"
+
+msgid "a bill for this month is already uploaded — open it from the branch page"
+msgstr "فيه فاتورة اترفعت للشهر ده قبل كده — افتحها من صفحة الفرع"
+
+msgid "this month already has a bill or is not expected"
+msgstr "الشهر ده ليه فاتورة بالفعل أو مش مطلوب"
+
+msgid "Your consultant"
+msgstr "الاستشاري بتاعكم"
+
+msgid "Accredited independent verifier"
+msgstr "مُحقِّق مستقل معتمد"
+
+msgid "The regulator"
+msgstr "الجهة الرقابية"

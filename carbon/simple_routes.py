@@ -1,0 +1,385 @@
+# =============================================================================
+# Copyright (c) 2026 ComplyNex (complynex.online) — All Rights Reserved.
+#
+# This software is the proprietary and confidential intellectual property of
+# ComplyNex (complynex.online), owned by Mohamed Emam.
+# Unauthorized copying, reproduction, modification,
+# distribution, reverse engineering, or use of this software, in whole or in
+# part, via any medium, is strictly prohibited without prior written
+# permission from the owner.
+#
+# Owner and Author: Mohamed Emam — GRC & Compliance Expert
+# Contact: f.mohemam85@gmail.com | admin@complynex.online
+#
+# Registered deployment: complynex.online
+# ComplyNex Full Compliance Platform (CMS) — Proprietary & Confidential
+# =============================================================================
+
+"""
+Carbon — simple pages for the company (coordinator and branch officers) and the consultant's review queue.
+The logic lives in carbon/simple.py; every figure comes from the same entries as the consultant's pages.
+
+Who sees what (access catalogue, access/catalog.py):
+  carbon.simple.branch   a branch officer: his own sites only (carbon_sites.responsible_user_id) — upload bills,
+                         confirm "no bill this month", answer a returned bill;
+  carbon.simple.view /   the company coordinator: every site, progress, to-do, reminders, who is responsible;
+  carbon.simple.manage
+  carbon.* (manage)      the consultant: the full module and the "needs your review" queue.
+"""
+
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_babel import gettext as _
+from flask_login import current_user, login_required
+
+from database.db import get_db
+from utils.decorators import permission_required
+from utils.file_serving import serve_uploaded_file
+
+from . import assist as AS
+from . import service as S
+from . import simple as X
+from .routes import carbon_bp as bp
+
+MODULE = 'carbon'
+
+
+def _msg(e):
+    codes = {'photo_required': _('Take or choose a photo of the bill.'),
+             'photo_type': _('The photo must be JPG, PNG or PDF.'),
+             'photo_invalid': _('The file is not a valid photo or PDF.'),
+             'photo_size': _('The photo is larger than 10 MB.')}
+    m = str(e)
+    if m in codes:
+        return codes[m]
+    return _(m) if '%' not in m else m
+
+
+def _has(key):
+    try:
+        from access.gate import current_access
+        a = current_access()
+        return bool(a and a.has(key))
+    except Exception:
+        return False
+
+
+def _see_all():
+    """The coordinator, the consultant and administrators see every site; a branch officer his own."""
+    return current_user.is_admin() or _has('carbon.simple.view') or _has('carbon.view')
+
+
+def _consultant():
+    return current_user.is_admin() or _has('carbon.manage')
+
+
+def _period():
+    pid = request.values.get('period', type=int)
+    p = S.period(pid)
+    if pid and not p:
+        abort(404)
+    if not p:
+        abort(404)
+    return p
+
+
+def _site(site_id, see_all=None):
+    see_all = _see_all() if see_all is None else see_all
+    for s in X.sites_for(current_user, see_all):
+        if s['id'] == site_id:
+            return s
+    abort(404)
+
+
+def _bill_or_404(bill_id):
+    b = X.bill(bill_id)
+    if not b:
+        abort(404)
+    if not (_see_all() or b.get('responsible_user_id') == current_user.id):
+        abort(404)
+    return b
+
+
+def _ctx(p, active):
+    wf = S.workflow(p['id'])
+    return {'p': p, 'active': active, 'see_all': _see_all(), 'is_consultant': _consultant(),
+            'can_upload': current_user.is_admin() or _has('carbon.simple.branch') or _has('carbon.manage'),
+            'stage': X.stage(wf.get('status'), p.get('fra_status')), 'stages': X.STAGES,
+            'deadline': S.param('carbon.first_report_deadline', None)}
+
+
+# ------------------------------------------------------------------ company
+@bp.route('/simple')
+@login_required
+@permission_required(MODULE, 'view')
+def simple():
+    if not _see_all():
+        return redirect(url_for('carbon.simple_my', **request.args))
+    p = _period()
+    if 'period' not in request.args:
+        return redirect(url_for('carbon.simple', period=p['id']))
+    sites = X.sites_for(current_user, True)
+    ov = X.overview(p['id'], sites)
+    return render_template('carbon/simple/home.html', ov=ov, sites=sites, **_ctx(p, 'home'))
+
+
+@bp.route('/simple/branches')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_branches():
+    see_all = _see_all()
+    p = _period()
+    sites = X.sites_for(current_user, see_all)
+    sid = request.args.get('site', type=int) or (sites[0]['id'] if sites else None)
+    ov = X.overview(p['id'], sites)
+    cur = next(((s, g) for s, g in ov['grids'] if s['id'] == sid), (None, None))
+    users = X.assignable_users() if see_all and current_user.can_edit(MODULE) else []
+    return render_template('carbon/simple/branches.html', ov=ov, sites=sites, site=cur[0], grid=cur[1], users=users,
+                           **_ctx(p, 'branches'))
+
+
+@bp.route('/simple/branches/<int:site_id>/remind', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def simple_remind(site_id):
+    if not _see_all():
+        abort(403)
+    p = _period()
+    try:
+        X.remind(p['id'], _site(site_id, True), current_user)
+        flash(_('Reminder sent.'), 'success')
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+    return redirect(url_for('carbon.simple_branches', period=p['id'], site=site_id))
+
+
+@bp.route('/simple/branches/<int:site_id>/responsible', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def simple_responsible(site_id):
+    if not _see_all():
+        abort(403)
+    p = _period()
+    _site(site_id, True)
+    uid = request.form.get('user_id', type=int)
+    if uid and uid not in {u['id'] for u in X.assignable_users()}:
+        abort(400)
+    X.set_responsible(site_id, uid, current_user, p['id'])
+    flash(_('Saved.'), 'success')
+    return redirect(url_for('carbon.simple_branches', period=p['id'], site=site_id))
+
+
+# ------------------------------------------------------------------ branch officer
+@bp.route('/simple/my')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_my():
+    p = _period()
+    if 'period' not in request.args:
+        return redirect(url_for('carbon.simple_my', period=p['id']))
+    sites = X.sites_for(current_user, _see_all())
+    ov = X.overview(p['id'], sites)
+    return render_template('carbon/simple/my.html', ov=ov, sites=sites, **_ctx(p, 'my'))
+
+
+@bp.route('/simple/upload', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def simple_upload():
+    p = _period()
+    sites = X.sites_for(current_user, _see_all())
+    sid = request.values.get('site', type=int) or (sites[0]['id'] if len(sites) == 1 else None)
+    kind = request.values.get('kind')
+    month = request.values.get('month') or ''
+    if kind and kind not in X.KINDS:
+        abort(400)
+    site = _site(sid) if sid else None
+    if request.method == 'POST':
+        if not site:
+            abort(400)
+        try:
+            bid, res = X.submit(p['id'], site['id'], kind, request.form, request.files.get('photo'), current_user)
+            return redirect(url_for('carbon.simple_upload_done', bill_id=bid, period=p['id']))
+        except S.CarbonError as e:
+            flash(_msg(e), 'danger')
+    ref = None
+    if site and kind and month and len(month) == 7:
+        try:
+            code = X.code_for(kind, site['id'], p['id'])
+            pr = S.prior_period(p)
+            m = S._date(month + '-01')
+            ref = X.reference(code, m, site['id'], S.entries(p['id']), S.entries(pr['id']) if pr else []) if code else None
+        except S.CarbonError:
+            ref = None
+    months = AS.month_list(p['start_date'], p['end_date'])
+    return render_template('carbon/simple/upload.html', sites=sites, site=site, kind=kind, month=month, months=months,
+                           ref=ref, kinds=X.KINDS, form=request.form, **_ctx(p, 'upload'))
+
+
+@bp.route('/simple/bills/<int:bill_id>/done')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_upload_done(bill_id):
+    b = _bill_or_404(bill_id)
+    p = S.period(b['reporting_period_id'])
+    tco2e = None
+    if b.get('entry_ids'):
+        rows = [e for e in S.entries(p['id']) if e['id'] in b['entry_ids']]
+        tco2e = round(sum(float(e.get('tco2e') or 0) for e in rows), 2)
+    grid = X.site_grid(p['id'], b['site_id']) if b.get('site_id') else None
+    month_done = None
+    if grid and b.get('month_from'):
+        cells = [c for r in grid['rows'] for c in r['cells'] if c['month'] == b['month_from']]
+        month_done = bool(cells) and all(c['state'] in X.DONE_STATES for c in cells)
+    return render_template('carbon/simple/done.html', b=b, tco2e=tco2e, month_done=month_done, **_ctx(p, 'upload'))
+
+
+@bp.route('/simple/bills/<int:bill_id>')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_bill(bill_id):
+    b = _bill_or_404(bill_id)
+    p = S.period(b['reporting_period_id'])
+    return render_template('carbon/simple/bill.html', b=b, months=AS.month_list(p['start_date'], p['end_date']),
+                           **_ctx(p, 'my'))
+
+
+@bp.route('/simple/bills/<int:bill_id>/resubmit', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def simple_resubmit(bill_id):
+    b = _bill_or_404(bill_id)
+    try:
+        st = X.resubmit(bill_id, request.files.get('photo'), request.form, current_user)
+        flash(_('Sent. The consultant will look at it.') if st == 'needs_help' else _('Saved.'), 'success')
+        return redirect(url_for('carbon.simple_upload_done', bill_id=bill_id, period=b['reporting_period_id']))
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+        return redirect(url_for('carbon.simple_bill', bill_id=bill_id))
+
+
+@bp.route('/simple/bills/<int:bill_id>/photo')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_bill_photo(bill_id):
+    b = _bill_or_404(bill_id)
+    if not b.get('photo_path'):
+        abort(404)
+    return serve_uploaded_file(b['photo_path'], download_name=b.get('photo_name') or 'bill',
+                               as_attachment=request.args.get('dl') == '1')
+
+
+@bp.route('/simple/no-bill', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def simple_no_bill():
+    p = _period()
+    site = _site(request.form.get('site', type=int))
+    code = request.form.get('code') or ''
+    try:
+        X.confirm_no_bill(p['id'], site['id'], code, request.form.get('month'), current_user)
+        flash(_('Recorded: no bill this month.'), 'success')
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+    back = request.form.get('back')
+    return redirect(url_for('carbon.simple_branches', period=p['id'], site=site['id']) if back == 'branches'
+                    else url_for('carbon.simple_my', period=p['id']))
+
+
+# ------------------------------------------------------------------ consultant: needs your review
+@bp.route('/review')
+@login_required
+@permission_required(MODULE, 'view')
+def review_queue():
+    p = _period()
+    if 'period' not in request.args:
+        return redirect(url_for('carbon.review_queue', period=p['id']))
+    items = X.queue(p['id'])
+    sel = request.args.get('item', type=int)
+    cur = next((i for i in items if i.get('bill') and i['bill']['id'] == sel), None) or \
+        next((i for i in items if i.get('bill')), None)
+    fmap = X.factors_by_code()
+    choices = sorted([(c, f) for c, f in fmap.items() if X.kind_of(f) and f.get('effective_to') is None],
+                     key=lambda cf: (X.KINDS.index(X.kind_of(cf[1])), cf[0]))
+    calc = None
+    if cur and cur['bill'].get('entry_ids'):
+        calc = [e for e in S.entries(p['id']) if e['id'] in cur['bill']['entry_ids']]
+    counts = {t: sum(1 for i in items if i['type'] == t) for t in ('help', 'outlier', 'no_photo')}
+    default_code = None
+    if cur:
+        default_code = cur['bill'].get('factor_code') or next((c for c, f in choices if X.kind_of(f) == cur['bill']['kind']), None)
+    return render_template('carbon/simple/review.html', p=p, items=items, cur=cur, choices=choices, calc=calc,
+                           counts=counts, reasons=X.RETURN_REASONS, default_code=default_code)
+
+
+def _review_back(p_id, bill_id=None):
+    return redirect(url_for('carbon.review_queue', period=p_id, item=bill_id) if bill_id
+                    else url_for('carbon.review_queue', period=p_id))
+
+
+@bp.route('/review/<int:bill_id>/resolve', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def review_resolve(bill_id):
+    if not _consultant():
+        abort(403)
+    b = X.bill(bill_id) or abort(404)
+    try:
+        _ids, t = X.resolve(bill_id, request.form.get('code'), request.form.get('quantity'), current_user,
+                         request.form.get('month_from'), request.form.get('month_to'), request.form.get('note'))
+        flash(_('Recorded %(t)s tCO2e and added to the total.', t=t), 'success')
+        return _review_back(b['reporting_period_id'])
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+        return _review_back(b['reporting_period_id'], bill_id)
+
+
+@bp.route('/review/<int:bill_id>/accept', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def review_accept(bill_id):
+    if not _consultant():
+        abort(403)
+    b = X.bill(bill_id) or abort(404)
+    try:
+        X.accept(bill_id, current_user, request.form.get('note'))
+        flash(_('Kept as recorded.'), 'success')
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+    return _review_back(b['reporting_period_id'])
+
+
+@bp.route('/review/<int:bill_id>/return', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'edit')
+def review_return(bill_id):
+    if not _consultant():
+        abort(403)
+    b = X.bill(bill_id) or abort(404)
+    try:
+        X.return_bill(bill_id, request.form.get('reason'), request.form.get('note'), current_user)
+        flash(_('Returned to the branch.'), 'success')
+        return _review_back(b['reporting_period_id'])
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+        return _review_back(b['reporting_period_id'], bill_id)
+
+
+@bp.route('/review/sources', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_sources():
+    """Which emission source a bill of each simple kind is recorded with when the site has none yet."""
+    db = get_db()
+    fmap = X.factors_by_code(db)
+    cfg = S.config(db).get('simple_sources') or {}
+    if request.method == 'POST':
+        if not (current_user.can_edit(MODULE) and _consultant()):
+            abort(403)
+        import json
+        new = {k: request.form.get(k) for k in X.KINDS if request.form.get(k) in fmap and X.kind_of(fmap[request.form.get(k)]) == k}
+        db.execute("UPDATE carbon_scope_config SET simple_sources = %s WHERE company_label = 'default'", (json.dumps(new),))
+        db.commit()
+        flash(_('Saved.'), 'success')
+        return redirect(url_for('carbon.simple_sources'))
+    by_kind = {k: sorted([c for c, f in fmap.items() if X.kind_of(f) == k and f.get('effective_to') is None]) for k in X.KINDS}
+    return render_template('carbon/simple/sources.html', cfg=cfg, by_kind=by_kind, fmap=fmap, p=S.period())

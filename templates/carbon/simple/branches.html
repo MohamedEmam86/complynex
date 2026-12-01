@@ -1,0 +1,56 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% from 'carbon/simple/_grid.html' import site_grid with context %}
+{% block cs_body %}
+<div class="cs-sites">
+  <section>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h1 class="cs-h1">{{ _('Your branches (%(n)s)', n=sites|length) }}</h1>
+    </div>
+    {% for s, g in ov.grids %}
+    <a class="cs-site {{ 'active' if site and s.id == site.id }}" href="{{ url_for('carbon.simple_branches', period=p.id, site=s.id) }}">
+      <div class="cs-row"><b>{{ s.name }}</b>
+        {% if g.total and not g.missing %}<span class="cs-green">{{ _('Complete') }}</span>
+        {% elif g.missing %}<span class="cs-red">{{ _('%(n)s missing', n=g.missing) }}</span>
+        {% else %}<span class="cs-muted">{{ _('Nothing expected yet') }}</span>{% endif %}</div>
+      <div class="cs-bar-bg"><div class="cs-bar-fg cs-w-{{ ((100 * g.done / g.total) if g.total else 0)|round(-1)|int }}"></div></div>
+      <div class="cs-muted">{{ _('Responsible:') }} {{ s.responsible_name or _('nobody yet') }} · {{ _('%(a)s of %(b)s bills', a=g.done, b=g.total) }}</div>
+    </a>
+    {% else %}
+    <div class="cs-note cs-note-plain">{{ _('No branch yet. The consultant adds the branches with you.') }}</div>
+    {% endfor %}
+  </section>
+
+  {% if site %}
+  <section class="cs-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+      <div><div class="cs-h1">{{ site.name }}</div>
+        <div class="cs-muted">{{ _('Responsible:') }} {{ site.responsible_name or _('nobody yet') }}</div></div>
+      {% if can_upload %}<a class="cs-btn cs-btn-primary" href="{{ url_for('carbon.simple_upload', period=p.id, site=site.id) }}"><i class="bi bi-camera"></i> {{ _('Upload a bill for this branch') }}</a>{% endif %}
+    </div>
+    <div class="cs-card-title">{{ _('Bills of the branch, month by month') }}</div>
+    {{ site_grid(site, grid, 'branches') }}
+
+    <div class="d-flex flex-wrap gap-3 align-items-center justify-content-between mt-3 cs-note cs-note-plain">
+      <div><i class="bi bi-telephone"></i>
+        {% if site.responsible_name %}{{ _('%(name)s gets a reminder of the missing bills.', name=site.responsible_name) }}{% else %}{{ _('Choose who is responsible for this branch to send reminders.') }}{% endif %}</div>
+      {% if site.responsible_user_id and cb_can_edit %}
+      <form method="post" action="{{ url_for('carbon.simple_remind', site_id=site.id, period=p.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="cs-btn" type="submit">{{ _('Send a reminder now') }}</button></form>{% endif %}
+    </div>
+    {% if users %}
+    <form method="post" action="{{ url_for('carbon.simple_responsible', site_id=site.id, period=p.id) }}" class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="cs-muted" for="cs-resp">{{ _('Responsible for this branch') }}</label>
+      <select id="cs-resp" name="user_id" class="form-select form-select-sm w-auto">
+        <option value="">{{ _('nobody') }}</option>
+        {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == site.responsible_user_id }}>{{ u.name }}</option>{% endfor %}
+      </select>
+      <button class="cs-btn" type="submit">{{ _('Save') }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

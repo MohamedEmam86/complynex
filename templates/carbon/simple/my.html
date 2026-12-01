@@ -1,0 +1,34 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% from 'carbon/simple/_grid.html' import site_grid with context %}
+{% block cs_body %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+  <div><h1 class="cs-h1">{{ _('Hello, %(name)s', name=current_user.first_name or '') }}</h1>
+    <p class="cs-sub">{% if ov.progress.missing %}{{ _('%(n)s bills are still missing for your branches.', n=ov.progress.missing) }}{% elif ov.progress.total %}{{ _('All your bills are in. Thank you.') }}{% endif %}</p></div>
+  <a class="cs-btn cs-btn-primary" href="{{ url_for('carbon.simple_upload', period=p.id) }}"><i class="bi bi-camera"></i> {{ _('Upload a bill') }}</a>
+</div>
+
+{% if ov.returned %}
+<section class="cs-card">
+  <div class="cs-card-title">{{ _('Returned to you by the consultant') }}</div>
+  {% for b in ov.returned %}
+  <div class="cs-todo cs-t-returned"><i class="bi bi-arrow-return-left"></i>
+    <div class="cs-todo-txt"><b>{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }} · {{ b.site_name }}</b><span>{{ b.return_note or '' }}</span></div>
+    <a class="cs-btn" href="{{ url_for('carbon.simple_bill', bill_id=b.id) }}">{{ _('See what is needed') }}</a></div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if not sites %}
+<div class="cs-note cs-note-plain">{{ _('No branch is assigned to you yet. Ask your coordinator or the consultant.') }}</div>
+{% endif %}
+{% for s, g in ov.grids %}
+<section class="cs-card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div class="cs-card-title mb-0">{{ s.name }}</div>
+    <span class="cs-muted">{{ _('%(a)s of %(b)s bills', a=g.done, b=g.total) }}</span>
+  </div>
+  {{ site_grid(s, g, 'my') }}
+</section>
+{% endfor %}
+{% endblock %}

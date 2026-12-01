@@ -39,7 +39,8 @@ SEGMENT_TITLES = {
     'internal-audit': _l('Internal Audit'), 'risk-management': _l('Risk Management'),
     'data-protection': _l('Data Protection'), 'consumer-protection': _l('Consumer Protection'),
     'permissions-matrix': _l('Permissions Matrix'), 'admin': _l('Administration'),
-    'prudential': _l('Prudential & Governance'), 'carbon': _l('Carbon Footprint'),
+    'prudential': _l('Prudential & Governance'), 'carbon': _l('Carbon Footprint'), 'simple': _l('Company view'),
+    'my': _l('My bills'),
     'cyber': _l('Cyber Security'), 'resilience': _l('Cyber Resilience'), 'portal': _l('Employee Portal'),
     'fit-proper': _l('Fit & Proper'), 'reporting': _l('Regulatory Reporting'), 'register': _l('Risk Register'),
 }

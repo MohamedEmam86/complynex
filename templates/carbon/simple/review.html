@@ -1,0 +1,101 @@
+{% extends 'carbon/_layout.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% set cx_active = 'carbon.review_queue' %}
+{% set cx_period = p %}
+{% block title %}{{ _('Needs your review') }} — ComplyNex{% endblock %}
+{% block extra_css %}{{ super() }}<link rel="stylesheet" href="{{ static_v('css/carbon-simple.css') }}">{% endblock %}
+{% block cx_icon %}bi-inbox{% endblock %}
+{% block cx_title %}{{ _('Needs your review') }} — {{ p.label }}{% endblock %}
+{% block cx_lead %}{{ _('Bills the branches asked help with, figures far from the usual, and monthly entries without their bill. Enter the figure, keep it, or send it back to the branch with a reason.') }}{% endblock %}
+{% block cx_body %}
+{% set reasons = {'unclear_photo': _('The photo is not clear'), 'wrong_month': _('Wrong month'),
+                  'number_mismatch': _('The figure does not match the photo'), 'missing_page': _('A page of the bill is missing'),
+                  'other': _('Another reason')} %}
+{% set help_reasons = {'cant_read': _('The branch cannot find the consumption'), 'amount_only': _('Only the amount in EGP'),
+                       'unknown_type': _('Type of bill unknown'), 'refrigerant': _('AC maintenance: gas type and kg to read'),
+                       'no_source': _('No emission source chosen for this kind and site')} %}
+{% set tag = {'help': _('Help asked'), 'outlier': _('Unusual figure'), 'no_photo': _('Photo missing')} %}
+<div class="cs-page p-0">
+<div class="cs-review">
+  <section>
+    <div class="cs-chips mb-2">
+      <span class="cs-chip on">{{ _('All') }} {{ items|length }}</span>
+      <span class="cs-chip">{{ tag.help }} {{ counts.help }}</span>
+      <span class="cs-chip">{{ tag.outlier }} {{ counts.outlier }}</span>
+      <span class="cs-chip">{{ tag.no_photo }} {{ counts.no_photo }}</span>
+    </div>
+    {% for i in items %}
+      {% if i.bill %}{% set b = i.bill %}
+      <a class="cs-qitem {{ 'active' if cur and cur.bill and cur.bill.id == b.id }}" href="{{ url_for('carbon.review_queue', period=p.id, item=b.id) }}">
+        <div class="d-flex justify-content-between gap-2"><b>{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }} · {{ b.site_name }}</b>
+          <span class="cs-tag cs-tag-{{ i.type }}">{{ tag[i.type] }}</span></div>
+        <div class="cs-muted">{% if i.type == 'help' %}{{ b.created_by_name or '-' }}: {{ help_reasons.get(b.help_reason, b.help_reason) }}{% if b.amount_egp %} · {{ '{:,.0f}'.format(b.amount_egp|float) }} {{ _('EGP') }}{% endif %}
+          {% else %}<span dir="ltr">{{ '{:,.0f}'.format(b.quantity|float) }} {{ b.unit }}</span> · {{ _('usual about') }} <span dir="ltr">{{ '{:,.0f}'.format(b.flag_ref|float) if b.flag_ref is not none else '-' }}</span>{% endif %}</div>
+      </a>
+      {% else %}{% set e = i.entry %}
+      <a class="cs-qitem" href="{{ url_for('carbon.activity_files', entry_id=e.id) }}">
+        <div class="d-flex justify-content-between gap-2"><b>{{ e.activity }} · {{ e.activity_month.strftime('%m/%Y') }} · {{ e.site_name or '-' }}</b>
+          <span class="cs-tag cs-tag-no_photo">{{ tag.no_photo }}</span></div>
+        <div class="cs-muted">{{ _('Recorded without the bill — attach it') }}</div></a>
+      {% endif %}
+    {% else %}
+      <div class="cs-note cs-note-ok">{{ _('Nothing is waiting for you.') }}</div>
+    {% endfor %}
+    <a class="small" href="{{ url_for('carbon.simple_sources') }}"><i class="bi bi-gear"></i> {{ _('Which source a bill of each kind is recorded with') }}</a>
+  </section>
+
+  <section class="cs-card">
+  {% if cur and cur.bill %}{% set b = cur.bill %}
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+      <div><div class="cs-h1">{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }}{% if b.month_to and b.month_to != b.month_from %} – {{ m.month_name(b.month_to) }}{% endif %} · {{ b.site_name }}</div>
+        <div class="cs-muted">{{ _('Uploaded by %(n)s on %(d)s', n=b.created_by_name or '-', d=b.created_at.strftime('%Y-%m-%d')) }}{% if b.help_reason %} · {{ help_reasons.get(b.help_reason, b.help_reason) }}{% endif %}</div>
+        {% if b.note %}<div class="small mt-1">«{{ b.note }}»</div>{% endif %}</div>
+      <span class="cs-tag cs-tag-{{ cur.type }}">{{ tag[cur.type] }}</span>
+    </div>
+    <div class="row g-3 mt-1">
+      <div class="col-lg-6">
+        <a class="cs-photo" href="{{ url_for('carbon.simple_bill_photo', bill_id=b.id) }}" target="_blank" rel="noopener">
+        {% if b.photo_path and b.photo_path.lower().endswith('.pdf') %}<span class="cs-btn"><i class="bi bi-file-earmark-pdf"></i> {{ _('Open the bill (PDF)') }}</span>
+        {% elif b.photo_path %}<img src="{{ url_for('carbon.simple_bill_photo', bill_id=b.id) }}" alt="{{ _('Photo of the bill') }}">
+        {% else %}<span class="cs-muted">{{ _('No photo') }}</span>{% endif %}</a>
+      </div>
+      <div class="col-lg-6">
+        {% if cur.type == 'outlier' %}
+          <div class="cs-note cs-note-warn mb-2">{{ _('Recorded: %(q)s %(u)s. Usual for this site: about %(r)s.', q='{:,.2f}'.format(b.quantity|float), u=b.unit, r=('{:,.0f}'.format(b.flag_ref|float) if b.flag_ref is not none else '-')) }}</div>
+          {% if calc %}<div class="small mb-2">{% for e in calc %}<div><a href="{{ url_for('carbon.entry_calc', entry_id=e.id) }}">{{ e.activity_month.strftime('%m/%Y') }}</a>:
+            <span dir="ltr">{{ '{:,.3f}'.format(e.tco2e|float) }} tCO2e · {{ e.scope }} · {{ e.factor_code }}</span></div>{% endfor %}</div>{% endif %}
+          <form method="post" action="{{ url_for('carbon.review_accept', bill_id=b.id) }}" class="mb-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="cs-btn cs-btn-primary w-100" type="submit">{{ _('Keep the figure') }}</button></form>
+        {% endif %}
+        <div class="fw-bold mb-1">{{ _('Enter the figure and add it to the total') if cur.type == 'help' else _('Or correct the figure') }}</div>
+        <form method="post" action="{{ url_for('carbon.review_resolve', bill_id=b.id) }}" class="d-flex flex-column gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <select name="code" class="form-select" required aria-label="{{ _('Emission source') }}">
+            <option value="">{{ _('Emission source') }}</option>
+            {% for c, f in choices %}<option value="{{ c }}" {{ 'selected' if c == default_code }}>{{ f.activity }} — {{ f.unit }} ({{ c }})</option>{% endfor %}
+          </select>
+          <div class="d-flex gap-2"><input class="form-control" name="quantity" inputmode="decimal" required placeholder="{{ _('Quantity in the source unit') }}" value="{{ b.quantity if b.quantity is not none else '' }}" aria-label="{{ _('Quantity') }}">
+            <input class="form-control" name="month_from" value="{{ b.month_from.strftime('%Y-%m') }}" aria-label="{{ _('First month') }}" pattern="\d{4}-\d{2}">
+            <input class="form-control" name="month_to" value="{{ b.month_to.strftime('%Y-%m') if b.month_to else '' }}" aria-label="{{ _('Last month') }}" placeholder="{{ _('Last month') }}" pattern="\d{4}-\d{2}"></div>
+          <input class="form-control" name="note" placeholder="{{ _('Note (e.g. litres from the amount at the price of the month)') }}">
+          <button class="cs-btn cs-btn-primary" type="submit">{{ _('Record and add to the total') }}</button>
+        </form>
+        <hr>
+        <div class="fw-bold mb-1">{{ _('Or send it back to the branch') }}</div>
+        <form method="post" action="{{ url_for('carbon.review_return', bill_id=b.id) }}" class="d-flex flex-column gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="cs-chips">{% for r in reasons %}<label class="cs-chip"><input type="radio" name="reason" value="{{ r }}" required> {{ reasons[r] }}</label>{% endfor %}</div>
+          <input class="form-control" name="note" maxlength="1000" placeholder="{{ _('Write exactly what the branch should do') }}">
+          <button class="cs-btn" type="submit">{{ _('Return to the branch') }}</button>
+        </form>
+      </div>
+    </div>
+    <div class="cs-muted mt-3">{{ _('Every decision here (record, keep, return) is logged with who, when and why.') }}</div>
+  {% else %}
+    <div class="cs-note cs-note-plain">{{ _('Choose an item on the list.') if items else _('Nothing is waiting for you.') }}</div>
+  {% endif %}
+  </section>
+</div>
+</div>
+{% endblock %}

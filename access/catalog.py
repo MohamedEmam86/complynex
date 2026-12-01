@@ -381,7 +381,16 @@ register_module(Module(
 
 register_module(Module(
     'carbon', 'Carbon footprint', 'البصمة الكربونية', 'esg', 'bi-cloud', blueprints=('carbon',), default='carbon', order=20,
-    landing='carbon.dashboard', features=pair('carbon', 'Emissions, factors & reports', 'الانبعاثات والمعاملات والتقارير', ['carbon.*'])))
+    landing='carbon.dashboard', features=[
+        *pair('carbon.simple', 'Company view (progress, branches, reminders)', 'واجهة الشركة (المتابعة والفروع والتذكير)',
+              ['carbon.simple', 'carbon.simple_branches', 'carbon.simple_remind', 'carbon.simple_responsible'],
+              hint_en='Every site of the company, what is missing, who is responsible.',
+              hint_ar='كل فروع الشركة، الناقص، ومين المسؤول.'),
+        F('carbon.simple.branch', 'Upload bills for my branch', 'رفع فواتير فرعي',
+          ['carbon.simple_my', 'carbon.simple_upload', 'carbon.simple_upload_done', 'carbon.simple_bill',
+           'carbon.simple_bill_photo', 'carbon.simple_resubmit', 'carbon.simple_no_bill'],
+          hint_en='Only the sites the user is responsible for.', hint_ar='الفروع اللي المستخدم مسؤول عنها بس.'),
+        *pair('carbon', 'Emissions, factors & reports', 'الانبعاثات والمعاملات والتقارير', ['carbon.*'])]))
 
 # ------------------------------------------------------------------ reporting
 register_module(Module(

@@ -34,6 +34,8 @@
   <span class="sep"></span>
   <a class="{{ 'active' if act == 'carbon.intensity' }}" href="{{ url_for('carbon.intensity', period=p.id) if p else url_for('carbon.intensity') }}"><i class="bi bi-graph-down-arrow"></i>{{ _('Targets & intensity') }}</a>
   <a class="{{ 'active' if act == 'carbon.site_tasks' }}" href="{{ url_for('carbon.site_tasks', period=p.id) if p else url_for('carbon.site_tasks') }}"><i class="bi bi-list-check"></i>{{ _('Site to-do') }}</a>
+  <a class="{{ 'active' if act == 'carbon.review_queue' }}" href="{{ url_for('carbon.review_queue', period=p.id) if p else url_for('carbon.review_queue') }}"><i class="bi bi-inbox"></i>{{ _('Needs your review') }}</a>
+  <a href="{{ url_for('carbon.simple', period=p.id) if p else url_for('carbon.simple') }}"><i class="bi bi-phone"></i>{{ _('Company view') }}</a>
   <a class="{{ 'active' if act == 'carbon.uncertainty' }}" href="{{ url_for('carbon.uncertainty', period=p.id) if p else url_for('carbon.uncertainty') }}"><i class="bi bi-plus-slash-minus"></i>{{ _('Uncertainty') }}</a>
   <a class="{{ 'active' if act == 'carbon.methodology' }}" href="{{ url_for('carbon.methodology') }}"><i class="bi bi-info-circle"></i>{{ _('Methodology') }}</a>
 </nav>

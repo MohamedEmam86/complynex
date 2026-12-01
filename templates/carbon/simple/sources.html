@@ -1,0 +1,21 @@
+{% extends 'carbon/_layout.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% set cx_active = 'carbon.review_queue' %}
+{% set cx_period = p %}
+{% block title %}{{ _('Sources of simple bills') }} — ComplyNex{% endblock %}
+{% block cx_icon %}bi-gear{% endblock %}
+{% block cx_title %}{{ _('Sources of simple bills') }}{% endblock %}
+{% block cx_lead %}{{ _('A branch only says "electricity" or "fuel". When the site has not reported that kind before, its bill is recorded with the source chosen here. Without a choice, the bill waits for you in "Needs your review".') }}{% endblock %}
+{% block cx_body %}
+<form method="post" class="ecx-card p-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for k, codes in by_kind.items() if k != 'other' %}
+  <div class="mb-3"><label class="form-label fw-bold" for="src-{{ k }}">{{ m.kind_label(k) }}</label>
+    <select id="src-{{ k }}" name="{{ k }}" class="form-select" {{ 'disabled' if not cb_can_edit }}>
+      <option value="">{{ _('The consultant decides each time') }}</option>
+      {% for c in codes %}<option value="{{ c }}" {{ 'selected' if cfg.get(k) == c }}>{{ fmap[c].activity }} — {{ fmap[c].unit }} ({{ c }})</option>{% endfor %}
+    </select></div>
+  {% endfor %}
+  {% if cb_can_edit %}<button class="btn btn-primary">{{ _('Save') }}</button>{% endif %}
+</form>
+{% endblock %}

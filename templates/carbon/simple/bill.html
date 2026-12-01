@@ -1,0 +1,54 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% block cs_body %}
+{% set reasons = {'unclear_photo': _('The photo is not clear'), 'wrong_month': _('Wrong month'),
+                  'number_mismatch': _('The figure does not match the photo'), 'missing_page': _('A page of the bill is missing'),
+                  'other': _('Another reason')} %}
+<div class="cs-phone">
+  <div class="d-flex justify-content-between cs-muted">
+    <a href="{{ url_for('carbon.simple' if see_all else 'carbon.simple_my', period=p.id) }}">{{ _('Back') }}</a><span>{{ b.site_name }}</span></div>
+  {% if b.status == 'returned' %}
+  <div class="cs-note cs-note-help">
+    <div class="fw-bold">{{ _('The consultant returned this bill to you') }}</div>
+    <div class="cs-h1">{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }}</div>
+    <div><b>{{ _('Reason:') }}</b> {{ reasons.get(b.return_reason, b.return_reason) }}</div>
+    {% if b.return_note %}<div class="cs-card mt-2 text-dark">«{{ b.return_note }}»</div>{% endif %}
+  </div>
+  {% else %}
+  <div class="cs-card">
+    <div class="cs-h1">{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }}{% if b.month_to and b.month_to != b.month_from %} – {{ m.month_name(b.month_to) }}{% endif %}</div>
+    <div class="cs-muted">{{ _('Uploaded by %(n)s on %(d)s', n=b.created_by_name or '-', d=b.created_at.strftime('%Y-%m-%d')) }}</div>
+    <div class="mt-2">{% if b.status == 'needs_help' %}<span class="cs-tag cs-tag-help">{{ _('With the consultant') }}</span>{% else %}<span class="cs-tag cs-tag-outlier">{{ _('Uploaded') }}</span>{% endif %}</div>
+  </div>
+  {% endif %}
+
+  {% if b.photo_path %}
+  <a class="cs-photo" href="{{ url_for('carbon.simple_bill_photo', bill_id=b.id) }}" target="_blank" rel="noopener">
+    {% if b.photo_path.lower().endswith('.pdf') %}<span class="cs-btn"><i class="bi bi-file-earmark-pdf"></i> {{ _('Open the bill (PDF)') }}</span>
+    {% else %}<img src="{{ url_for('carbon.simple_bill_photo', bill_id=b.id) }}" alt="{{ _('Photo of the bill') }}">{% endif %}</a>
+  {% endif %}
+  {% if b.quantity is not none %}<div class="cs-muted">{{ _('Figure recorded before:') }} <b dir="ltr">{{ '{:,.2f}'.format(b.quantity|float) }}</b> {{ m.kind_unit(b.kind) }}</div>{% endif %}
+
+  {% if b.status == 'returned' %}
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('carbon.simple_resubmit', bill_id=b.id) }}" class="cs-phone">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="d-flex gap-2">
+      <div class="flex-fill"><label class="form-label small" for="cs-mf">{{ _('Month of the bill') }}</label>
+        <select id="cs-mf" name="month_from" class="form-select">{% for mo in months|reverse %}<option value="{{ mo.strftime('%Y-%m') }}" {{ 'selected' if mo == b.month_from }}>{{ m.month_name(mo) }} {{ mo.year }}</option>{% endfor %}</select></div>
+      <div class="flex-fill"><label class="form-label small" for="cs-mt">{{ _('Until (last month on the bill)') }}</label>
+        <select id="cs-mt" name="month_to" class="form-select"><option value="">-</option>{% for mo in months|reverse %}<option value="{{ mo.strftime('%Y-%m') }}" {{ 'selected' if mo == b.month_to }}>{{ m.month_name(mo) }} {{ mo.year }}</option>{% endfor %}</select></div>
+    </div>
+    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> {{ _('Photograph the bill again') }}
+      <input id="cs-photo" type="file" name="photo" accept="image/jpeg,image/png,application/pdf" capture="environment"></label>
+    {% if b.kind not in ('ac', 'other') %}
+    <div id="cs-qty">
+      <div class="fw-bold mb-1">{{ _('Corrected figure (leave empty if it was right)') }}</div>
+      <div class="cs-big-input"><input type="text" inputmode="decimal" name="quantity" aria-label="{{ _('Quantity') }}" autocomplete="off"><span>{{ m.kind_unit(b.kind) }}</span></div>
+    </div>
+    <label class="cs-option"><input type="checkbox" name="help" value="1" data-cs-help> <i class="bi bi-question-circle"></i> {{ _('I cannot find the consumption') }}</label>
+    {% endif %}
+    <button class="cs-btn cs-btn-primary cs-btn-block" type="submit">{{ _('Send') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

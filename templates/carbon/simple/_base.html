@@ -1,0 +1,28 @@
+{#- Simple carbon pages for the company (no technical words: no scope, factor, tCO2e). A page sets `active`
+    and fills cs_body. Context from carbon/simple_routes._ctx: p, see_all, is_consultant, stage. -#}
+{% extends 'base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% block title %}{{ _('Carbon footprint') }} — {{ company_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ static_v('css/carbon-simple.css') }}">{% endblock %}
+{% block content %}
+<div class="cs-page" dir="{{ 'rtl' if get_locale()|string == 'ar' else 'ltr' }}">
+  <header class="cs-top">
+    <div class="cs-brand"><span class="cs-logo"><i class="bi bi-tree"></i></span><b>{{ _('Carbon footprint') }}</b>
+      <span>{{ company_name }}{% if p %} · {{ p.label }}{% endif %}</span></div>
+    <nav class="cs-nav" aria-label="{{ _('Carbon footprint') }}">
+      {% if see_all %}
+      <a class="{{ 'active' if active == 'home' }}" href="{{ url_for('carbon.simple', period=p.id) }}">{{ _('Home') }}</a>
+      <a class="{{ 'active' if active == 'branches' }}" href="{{ url_for('carbon.simple_branches', period=p.id) }}">{{ _('Branches') }}</a>
+      {% else %}
+      <a class="{{ 'active' if active == 'my' }}" href="{{ url_for('carbon.simple_my', period=p.id) }}">{{ _('My bills') }}</a>
+      {% endif %}
+      {% if can_upload %}<a class="{{ 'active' if active == 'upload' }}" href="{{ url_for('carbon.simple_upload', period=p.id) }}"><i class="bi bi-camera"></i> {{ _('Upload a bill') }}</a>{% endif %}
+      {% if is_consultant %}<a class="cs-pro" href="{{ url_for('carbon.review_queue', period=p.id) }}"><i class="bi bi-person-gear"></i> {{ _('Consultant view') }}</a>{% endif %}
+    </nav>
+  </header>
+  <div class="cs-body">
+    {% block cs_body %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script nonce="{{ csp_nonce }}" src="{{ static_v('js/carbon-simple.js') }}"></script>{% endblock %}

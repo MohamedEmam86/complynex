@@ -1,0 +1,30 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% block cs_body %}
+<div class="cs-phone text-center">
+  {% if b.status == 'needs_help' %}
+    <div class="cs-done-icon cs-bg-help"><i class="bi bi-send"></i></div>
+    <h1 class="cs-h1">{{ _('Sent to the consultant') }}</h1>
+    <div class="cs-sub">{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }} · {{ b.site_name }}</div>
+    <div class="cs-card text-start">
+      <div><i class="bi bi-check-lg"></i> {{ _('The photo is saved on the bill') }}</div>
+      <div><i class="bi bi-check-lg"></i> {{ _('The consultant enters the figure and answers you here') }}</div>
+      <div class="cs-muted">{{ _('This bill is not in the total until the consultant enters it.') }}</div>
+    </div>
+    <div class="cs-note cs-note-help">{{ _('Its status in the branches: "With the consultant"') }}</div>
+  {% else %}
+    <div class="cs-done-icon cs-bg-ok"><i class="bi bi-check-lg"></i></div>
+    <h1 class="cs-h1">{{ _('Done, saved') }}</h1>
+    <div class="cs-sub">{{ m.kind_label(b.kind) }} {{ m.month_name(b.month_from) }}{% if b.month_to and b.month_to != b.month_from %} – {{ m.month_name(b.month_to) }}{% endif %} · {{ b.site_name }}</div>
+    {% if tco2e is not none %}
+    <div class="cs-card"><div class="cs-muted">{{ _('This bill means roughly') }}</div>
+      <div class="cs-h1">{{ '{:,.2f}'.format(tco2e) }} {{ _('tonnes of carbon') }}</div>
+      <div class="cs-muted">{{ _('An estimate: the consultant reviews it') }}</div></div>
+    {% endif %}
+    {% if b.flag == 'outlier' %}<div class="cs-note cs-note-warn">{{ _('This figure is far from the usual one for this branch. If the bill covers two months, say so; otherwise the consultant checks it.') }}</div>{% endif %}
+    {% if month_done %}<div class="cs-note cs-note-ok">{{ _('%(site)s is complete for %(mo)s', site=b.site_name, mo=m.month_name(b.month_from)) }}</div>{% endif %}
+  {% endif %}
+  <a class="cs-btn cs-btn-primary cs-btn-block" href="{{ url_for('carbon.simple_upload', period=p.id, site=b.site_id) }}">{{ _('Upload another bill') }}</a>
+  <a class="cs-btn cs-btn-block" href="{{ url_for('carbon.simple' if see_all else 'carbon.simple_my', period=p.id) }}">{{ _('Finished') }}</a>
+</div>
+{% endblock %}
