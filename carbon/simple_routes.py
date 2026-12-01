@@ -168,6 +168,41 @@ def simple_responsible(site_id):
     return redirect(url_for('carbon.simple_branches', period=p['id'], site=site_id))
 
 
+@bp.route('/simple/people', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_people():
+    """Who is responsible for which branches: pick a person, tick his branches (a few users for many branches)."""
+    if not _see_all():
+        abort(403)
+    p = _period()
+    can = current_user.can_edit(MODULE)
+    users = X.assignable_users()
+    ids = {u['id'] for u in users}
+    if request.method == 'POST':
+        if not can:
+            abort(403)
+        uid = request.form.get('user_id', type=int)
+        if uid not in ids:
+            abort(400)
+        try:
+            r = X.assign_sites(uid, request.form.getlist('site_id', type=int), current_user, p['id'],
+                               shown=request.form.getlist('shown', type=int) if 'shown' in request.form else None)
+            flash(_('Saved: %(n)s branches with this person.', n=r['total']), 'success')
+        except S.CarbonError as e:
+            flash(_msg(e), 'danger')
+        return redirect(url_for('carbon.simple_people', period=p['id'], user=uid))
+    sites = X.sites_for(current_user, True)
+    count = {}
+    for s in sites:
+        if s.get('responsible_user_id'):
+            count[s['responsible_user_id']] = count.get(s['responsible_user_id'], 0) + 1
+    uid = request.args.get('user', type=int)
+    cur = next((u for u in users if u['id'] == uid), None)
+    return render_template('carbon/simple/people.html', users=users, count=count, cur=cur, sites=sites, can_edit=can,
+                           nobody=sum(1 for s in sites if not s.get('responsible_user_id')), **_ctx(p, 'branches'))
+
+
 # ------------------------------------------------------------------ branch officer
 @bp.route('/simple/my')
 @login_required

@@ -13,8 +13,12 @@
   <div class="mb-3"><label class="form-label fw-bold" for="src-{{ k }}">{{ m.kind_label(k) }}</label>
     <select id="src-{{ k }}" name="{{ k }}" class="form-select" {{ 'disabled' if not cb_can_edit }}>
       <option value="">{{ _('The consultant decides each time') }}</option>
-      {% for c in codes %}<option value="{{ c }}" {{ 'selected' if cfg.get(k) == c }}>{{ fmap[c].activity }} — {{ fmap[c].unit }} ({{ c }})</option>{% endfor %}
-    </select></div>
+      {% for c in codes %}<option value="{{ c }}" {{ 'selected' if cfg.get(k) == c }}>{{ fmap[c].activity }} — {{ '%.5g'|format(fmap[c].factor_kgco2e or 0) }} kgCO2e/{{ fmap[c].unit }} ({{ c }})</option>{% endfor %}
+    </select>
+    {% set f = fmap.get(cfg.get(k)) %}
+    {% if f %}<div class="form-text">{{ _('Value in use: %(v)s kgCO2e per %(u)s · source: %(s)s · from %(d)s', v='%.5g'|format(f.factor_kgco2e or 0), u=f.unit, s=f.source or '-', d=f.effective_from or '-') }}
+      {% if cb_can_edit %}· <a href="{{ url_for('carbon.factor_versions', code=f.factor_code) }}">{{ _('Change the value (new version, history kept)') }}</a>{% endif %}</div>{% endif %}
+  </div>
   {% endfor %}
   {% if cb_can_edit %}<button class="btn btn-primary">{{ _('Save') }}</button>{% endif %}
 </form>

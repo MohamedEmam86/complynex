@@ -154,3 +154,10 @@
 .cs-sha { font-size: 12px; color: var(--cs-muted); direction: ltr; }
 .cs-btn:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 900px) { .cs-reports, .cs-now { grid-template-columns: 1fr; } }
+
+/* who is responsible for what */
+.cs-pick-search { max-width: 320px; }
+.cs-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
+.cs-pick { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #DCE5E1; border-radius: 12px; cursor: pointer; margin: 0; }
+.cs-pick input { margin-top: 4px; }
+.cs-pick:has(input:checked) { border-color: var(--cs-teal); background: #E3F2EE; }

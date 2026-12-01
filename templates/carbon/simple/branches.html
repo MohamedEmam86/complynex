@@ -6,6 +6,7 @@
   <section>
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h1 class="cs-h1">{{ _('Your branches (%(n)s)', n=sites|length) }}</h1>
+      {% if see_all %}<a class="cs-btn" href="{{ url_for('carbon.simple_people', period=p.id) }}"><i class="bi bi-people"></i> {{ _('Who is responsible for what') }}</a>{% endif %}
     </div>
     {% for s, g in ov.grids %}
     <a class="cs-site {{ 'active' if site and s.id == site.id }}" href="{{ url_for('carbon.simple_branches', period=p.id, site=s.id) }}">

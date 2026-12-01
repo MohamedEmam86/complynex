@@ -1,0 +1,58 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{#- One person, many branches: pick a person on the right, tick his branches. -#}
+{% block cs_body %}
+<div class="cs-sites">
+  <section>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h1 class="cs-h1">{{ _('Who is responsible for what') }}</h1>
+    </div>
+    <div class="cs-note cs-note-plain mb-2">{{ _('A few people can follow many branches: choose a person, then tick the branches he follows. Each branch has one responsible person.') }}</div>
+    {% if nobody %}<div class="cs-red mb-2">{{ _('%(n)s branches have nobody yet', n=nobody) }}</div>{% endif %}
+    {% for u in users|sort(attribute='name') %}{% if count.get(u.id) or (cur and u.id == cur.id) %}
+    <a class="cs-site {{ 'active' if cur and u.id == cur.id }}" href="{{ url_for('carbon.simple_people', period=p.id, user=u.id) }}">
+      <div class="cs-row"><b>{{ u.name }}</b><span class="cs-muted">{{ _('%(n)s branches', n=count.get(u.id, 0)) }}</span></div></a>
+    {% endif %}{% endfor %}
+    {% if can_edit %}
+    <form method="get" action="{{ url_for('carbon.simple_people') }}" class="cs-card mt-2">
+      <input type="hidden" name="period" value="{{ p.id }}">
+      <label class="form-label fw-bold" for="cs-person">{{ _('Choose a person') }}</label>
+      <select id="cs-person" name="user" class="form-select mb-2">
+        {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if cur and u.id == cur.id }}>{{ u.name }}{% if count.get(u.id) %} ({{ count[u.id] }}){% endif %}</option>{% endfor %}
+      </select>
+      <button class="cs-btn" type="submit">{{ _('Show his branches') }}</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="cs-card">
+    {% if cur %}
+    <form method="post" action="{{ url_for('carbon.simple_people', period=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ cur.id }}">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="cs-h1">{{ cur.name }}</div>
+        <div class="cs-muted"><span data-cs-picked>{{ count.get(cur.id, 0) }}</span> / {{ sites|length }}</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <input type="search" class="form-control cs-pick-search" placeholder="{{ _('Search a branch') }}" aria-label="{{ _('Search a branch') }}" data-cs-filter>
+        {% if can_edit %}<button type="button" class="cs-btn" data-cs-all="1">{{ _('Tick all shown') }}</button>
+        <button type="button" class="cs-btn" data-cs-all="0">{{ _('Untick all shown') }}</button>{% endif %}
+      </div>
+      <div class="cs-pick-list">
+        {% for s in sites %}
+        <label class="cs-pick" data-name="{{ s.name|lower }}"><input type="hidden" name="shown" value="{{ s.id }}">
+          <input type="checkbox" name="site_id" value="{{ s.id }}" {{ 'checked' if s.responsible_user_id == cur.id }} {{ 'disabled' if not can_edit }}>
+          <span><b>{{ s.name }}</b>
+            {% if s.responsible_user_id and s.responsible_user_id != cur.id %}<span class="cs-muted d-block">{{ _('now with %(name)s, ticking moves it', name=s.responsible_name) }}</span>
+            {% elif not s.responsible_user_id %}<span class="cs-muted d-block">{{ _('nobody yet') }}</span>{% endif %}</span>
+        </label>
+        {% else %}<div class="cs-muted">{{ _('No branch yet. The consultant adds the branches with you.') }}</div>{% endfor %}
+      </div>
+      {% if can_edit and sites %}<button class="cs-btn cs-btn-primary mt-3" type="submit">{{ _('Save') }}</button>{% endif %}
+    </form>
+    {% else %}
+    <div class="cs-muted">{{ _('Choose a person to see and change his branches.') }}</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

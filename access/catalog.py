@@ -383,7 +383,7 @@ register_module(Module(
     'carbon', 'Carbon footprint', 'البصمة الكربونية', 'esg', 'bi-cloud', blueprints=('carbon',), default='carbon', order=20,
     landing='carbon.dashboard', features=[
         *pair('carbon.simple', 'Company view (progress, branches, reminders)', 'واجهة الشركة (المتابعة والفروع والتذكير)',
-              ['carbon.simple', 'carbon.simple_branches', 'carbon.simple_remind', 'carbon.simple_responsible',
+              ['carbon.simple', 'carbon.simple_branches', 'carbon.simple_remind', 'carbon.simple_responsible', 'carbon.simple_people',
                'carbon.simple_reports', 'carbon.simple_export', 'carbon.simple_export_file'],
               hint_en='Every site of the company, what is missing, who is responsible.',
               hint_ar='كل فروع الشركة، الناقص، ومين المسؤول.'),

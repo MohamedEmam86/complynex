@@ -17,6 +17,27 @@
     if (e.target.matches('[data-cs-toggle], [data-cs-help], [data-cs-fuel]')) { sync(); }
   });
   document.addEventListener('DOMContentLoaded', sync);
+  // who is responsible for what: filter the branch list, tick / untick the shown ones, live count
+  function picked() {
+    var out = document.querySelector('[data-cs-picked]');
+    if (out) { out.textContent = document.querySelectorAll('.cs-pick input:checked').length; }
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches('[data-cs-filter]')) { return; }
+    var q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.cs-pick').forEach(function (l) {
+      l.classList.toggle('cs-hidden', q !== '' && l.getAttribute('data-name').indexOf(q) === -1);
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cs-all]');
+    if (!b) { return; }
+    var on = b.getAttribute('data-cs-all') === '1';
+    document.querySelectorAll('.cs-pick:not(.cs-hidden) input:not(:disabled)').forEach(function (c) { c.checked = on; });
+    picked();
+  });
+  document.addEventListener('change', function (e) { if (e.target.matches('.cs-pick input')) { picked(); } });
+
   // one tap = one bill: block a second submit while the first is on its way
   document.addEventListener('submit', function (e) {
     var f = e.target;

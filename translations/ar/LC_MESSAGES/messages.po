@@ -47753,3 +47753,53 @@ msgstr "لسه مفيش ملفات اتصدّرت."
 
 msgid "in progress now"
 msgstr "شغالين فيها دلوقتي"
+
+msgid "Who is responsible for what"
+msgstr "مين مسؤول عن إيه"
+
+#, python-format
+msgid "Saved: %(n)s branches with this person."
+msgstr "اتحفظ: %(n)s فرع مع الشخص ده."
+
+msgid "A few people can follow many branches: choose a person, then tick the branches he follows. Each branch has one responsible person."
+msgstr "كام شخص ممكن يتابعوا فروع كتير: اختار الشخص، وعلّم على الفروع اللي بيتابعها. كل فرع ليه مسؤول واحد."
+
+#, python-format
+msgid "%(n)s branches have nobody yet"
+msgstr "%(n)s فرع لسه مالهمش مسؤول"
+
+#, python-format
+msgid "%(n)s branches"
+msgstr "%(n)s فرع"
+
+msgid "Choose a person"
+msgstr "اختار الشخص"
+
+msgid "Show his branches"
+msgstr "اعرض فروعه"
+
+msgid "Search a branch"
+msgstr "دوّر على فرع"
+
+msgid "Tick all shown"
+msgstr "علّم على كل اللي ظاهر"
+
+msgid "Untick all shown"
+msgstr "شيل العلامة من كل اللي ظاهر"
+
+#, python-format
+msgid "now with %(name)s, ticking moves it"
+msgstr "دلوقتي مع %(name)s، لو علّمت عليه هيتنقل"
+
+msgid "Choose a person to see and change his branches."
+msgstr "اختار شخص عشان تشوف فروعه وتعدّلها."
+
+#, python-format
+msgid "Value in use: %(v)s kgCO2e per %(u)s · source: %(s)s · from %(d)s"
+msgstr "القيمة المستخدمة: %(v)s كجم مكافئ ثاني أكسيد الكربون لكل %(u)s · المصدر: %(s)s · من %(d)s"
+
+msgid "Change the value (new version, history kept)"
+msgstr "تعديل القيمة (نسخة جديدة والتاريخ محفوظ)"
+
+msgid "unknown branch"
+msgstr "فرع مش معروف"

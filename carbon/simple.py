@@ -707,6 +707,31 @@ def set_responsible(site_id, user_id, by, period_id=None, db=None):
     log(period_id, 'responsible_set', by.id, None, site_id, None, {'user_id': user_id}, db)
 
 
+def assign_sites(user_id, site_ids, by, period_id=None, db=None, shown=None):
+    """One person, many branches: the ticked branches become his (a branch has one responsible person, so it leaves
+    whoever had it), the branches he had and that are no longer ticked are left without a responsible person.
+    shown: the branches the form listed; a branch given to him after the page was opened is not taken away."""
+    db = db or get_db()
+    want = sorted({int(i) for i in site_ids or []})
+    rows = _rows(db, "SELECT id, responsible_user_id FROM carbon_sites WHERE is_active")
+    active = {r['id']: r['responsible_user_id'] for r in rows}
+    if any(i not in active for i in want):
+        raise S.CarbonError(S.N_('unknown branch'))
+    added = [i for i in want if active[i] != user_id]
+    seen = None if shown is None else {int(i) for i in shown}
+    removed = [i for i, u in active.items() if u == user_id and i not in want and (seen is None or i in seen)]
+    taken = sorted({active[i] for i in added if active[i]})
+    if added:
+        db.execute("UPDATE carbon_sites SET responsible_user_id = %s WHERE id = ANY(%s)", (user_id, added))
+    if removed:
+        db.execute("UPDATE carbon_sites SET responsible_user_id = NULL WHERE id = ANY(%s)", (removed,))
+    db.commit()
+    if added or removed:
+        log(period_id, 'responsible_set', by.id, None, None, None,
+            {'user_id': user_id, 'added': added, 'removed': removed, 'taken_from': taken}, db)
+    return {'added': len(added), 'removed': len(removed), 'total': len(want)}
+
+
 def _notify(user_ids, title_en, title_ar, endpoint, args, db):
     if not user_ids:
         return

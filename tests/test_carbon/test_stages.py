@@ -90,3 +90,15 @@ def test_typed_text_never_becomes_an_excel_formula():
     from openpyxl import load_workbook
     wb = load_workbook(io.BytesIO(workbook(doc, [(('Company', 'الشركة'), 'Example Co')])))
     assert wb['Notes']['A2'].value == "'=1+1" and wb['Notes']['A2'].data_type == 's'
+
+
+def test_egypt_grid_factor_recomputes_from_eehc_fuel_mix():
+    """The seeded EG_GRID_EEHC value follows from the documented EEHC 2023/24 inputs and IPCC 2006 defaults (AR5)."""
+    import os
+    import re
+    fuels = {'gas': (29758, 56.1, 1, 0.1), 'hfo': (5705, 77.4, 3, 0.6), 'lfo': (105, 74.1, 3, 0.6)}   # ktoe, t/TJ, kg/TJ
+    t = sum(k * 41.868 * (c + m * 28 / 1000 + n * 265 / 1000) for k, c, m, n in fuels.values())
+    value = round(t / 229088.23 / 1000, 3)             # t / GWh = kg / MWh -> kg / kWh
+    sql = open(os.path.join(os.path.dirname(__file__), '..', '..', 'database', 'migrations',
+                            '20261203_carbon_eg_grid_factor.sql'), encoding='utf-8').read()
+    assert value == 0.388 and re.search(r"'kWh',\s*0\.388,", sql)
