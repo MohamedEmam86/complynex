@@ -20,7 +20,7 @@
   // one tap = one bill: block a second submit while the first is on its way
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (!f.matches('.cs-page form')) { return; }
+    if (!f.matches('.cs-page form') || f.hasAttribute('data-cs-download')) { return; }
     if (f.dataset.sent) { e.preventDefault(); return; }
     f.dataset.sent = '1';
     f.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });

@@ -383,3 +383,89 @@ def simple_sources():
         return redirect(url_for('carbon.simple_sources'))
     by_kind = {k: sorted([c for c, f in fmap.items() if X.kind_of(f) == k and f.get('effective_to') is None]) for k in X.KINDS}
     return render_template('carbon/simple/sources.html', cfg=cfg, by_kind=by_kind, fmap=fmap, p=S.period())
+
+
+# ------------------------------------------------------------------ reports: where the report is, stage files, export log
+@bp.route('/simple/reports')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_reports():
+    if not _see_all():
+        abort(403)
+    from . import stages as ST
+    p = _period()
+    if 'period' not in request.args:
+        return redirect(url_for('carbon.simple_reports', period=p['id']))
+    now = ST.where_now(p['id'])
+    tl = ST.timeline(p['id'])
+    return render_template('carbon/simple/reports.html', now=now, timeline=tl, exports=ST.exports(p['id']),
+                           stage_labels=ST.STAGE_LABEL, fmt_time=ST.fmt_time, show_all=request.args.get('all') == '1',
+                           **_ctx(p, 'reports'))
+
+
+@bp.route('/simple/export', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_export():
+    """Produce a stage / timeline file (PDF or Excel), store its exact bytes with their SHA-256, send it."""
+    if not _see_all():
+        abort(403)
+    from datetime import datetime
+    from flask import Response
+    from flask_babel import get_locale
+    from . import stage_export as SX
+    from . import stages as ST
+    p = _period()
+    what = request.form.get('what') or ''
+    fmt = request.form.get('fmt')
+    if fmt not in ('pdf', 'xlsx'):
+        abort(400)
+    try:
+        doc = ST.timeline_doc(p['id']) if what == 'timeline' else ST.stage_doc(p['id'], what)
+    except S.CarbonError:
+        abort(400)
+    ar = str(get_locale() or 'ar')[:2] == 'ar'
+    who = ' '.join(x for x in (current_user.first_name, current_user.last_name) if x) or current_user.email
+    stamp = ST.fmt_time(datetime.now())
+    meta = [(('Company', 'الشركة'), current_app_name()), (('Reporting period', 'فترة التقرير'), p['label']),
+            (('Stage', 'المرحلة'), tuple(doc['label'])), (('Status of the file', 'حالة الملف'), doc.get('status_label') or doc['status']),
+            (('Regulator status', 'الحالة لدى الجهة الرقابية'), doc.get('fra_label') or doc['fra_status']),
+            (('Exported at (Cairo time)', 'وقت التصدير (توقيت القاهرة)'), stamp), (('Exported by', 'صدّره'), who)]
+    base = f"carbon_{what}_{p['id']}_{ST.cairo(datetime.now()):%Y%m%d_%H%M}"
+    if fmt == 'xlsx':
+        data = SX.workbook(doc, meta, rtl=ar)
+        kind, mime, fname = f'{"timeline" if what == "timeline" else "stage"}_xlsx', \
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', base + '.xlsx'
+    else:
+        from weasyprint import HTML
+        label = (('صدّر في ' if ar else 'Exported ') + stamp + (' (توقيت القاهرة)' if ar else ' (Cairo time)'))
+        html = render_template('carbon/simple/stage_pdf.html', doc=doc, meta=meta, ar=ar, exported_label=label,
+                               css_str=ST.css_string)
+        data = HTML(string=html, base_url=request.url_root).write_pdf()
+        kind, mime, fname = f'{"timeline" if what == "timeline" else "stage"}_pdf', 'application/pdf', base + '.pdf'
+    xid, sha, ver = ST.record_export(p['id'], kind, None if what == 'timeline' else what, data, fname, current_user,
+                                     doc['status'])
+    return Response(data, mimetype=mime, headers={'Content-Disposition': f'attachment; filename={fname}',
+                                                  'X-Content-SHA256': sha})
+
+
+def current_app_name():
+    from flask import current_app
+    try:
+        from models.settings import Settings
+        return Settings.get('company_name', None) or current_app.config.get('COMPANY_NAME') or 'ComplyNex'
+    except Exception:
+        return 'ComplyNex'
+
+
+@bp.route('/simple/exports/<int:export_id>')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_export_file(export_id):
+    """The stored copy of a file that left the system (byte for byte what was sent)."""
+    if not _see_all():
+        abort(403)
+    row = get_db().execute("SELECT * FROM carbon_exports WHERE id = %s", (export_id,)).fetchone()
+    if not row:
+        abort(404)
+    return serve_uploaded_file(row['storage_path'], download_name=row['filename'], as_attachment=True)

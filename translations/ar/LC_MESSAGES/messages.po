@@ -47704,3 +47704,52 @@ msgstr "مُحقِّق مستقل معتمد"
 
 msgid "The regulator"
 msgstr "الجهة الرقابية"
+
+msgid "Where is the report now?"
+msgstr "التقرير وصل لفين؟"
+
+msgid "Timeline PDF"
+msgstr "الخط الزمني PDF"
+
+msgid "Timeline Excel"
+msgstr "الخط الزمني Excel"
+
+msgid "Current stage"
+msgstr "المرحلة الحالية"
+
+msgid "Needed to move on"
+msgstr "المطلوب عشان نكمّل"
+
+msgid "Next dates"
+msgstr "المواعيد الجاية"
+
+msgid "Everything that happened"
+msgstr "كل اللي حصل"
+
+msgid "Nothing yet."
+msgstr "لسه مفيش حاجة."
+
+#, python-format
+msgid "See the whole timeline (%(n)s events)"
+msgstr "شوف الخط الزمني كامل (%(n)s حدث)"
+
+msgid "Times are Cairo time."
+msgstr "الأوقات بتوقيت القاهرة."
+
+msgid "Download what was done in each stage"
+msgstr "نزّل اللي اتعمل في كل مرحلة"
+
+msgid "not yet"
+msgstr "لسه"
+
+msgid "Export log"
+msgstr "سجل التصدير"
+
+msgid "every file, who and when"
+msgstr "كل ملف طلع، مين وإمتى"
+
+msgid "No file exported yet."
+msgstr "لسه مفيش ملفات اتصدّرت."
+
+msgid "in progress now"
+msgstr "شغالين فيها دلوقتي"

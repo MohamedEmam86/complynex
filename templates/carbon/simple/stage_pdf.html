@@ -1,0 +1,45 @@
+{#- PDF of one stage / the timeline (WeasyPrint). doc from carbon/stages.py, meta [(label, value)], ar (bool). -#}
+{% set L = 1 if ar else 0 %}
+{% macro v_(v, L) -%}{% if v is none %}{% elif v is not string and v is iterable %}{{ v[L] }}{% else %}{{ v }}{% endif %}{%- endmacro %}
+<!doctype html><html lang="{{ 'ar' if ar else 'en' }}" dir="{{ 'rtl' if ar else 'ltr' }}"><head><meta charset="utf-8">
+<title>{{ doc.label[L] }} — {{ doc.period.label }}</title>
+<style>
+@page { size: A4; margin: 2.2cm 1.4cm 2cm 1.4cm;
+  @top-center { content: "{{ css_str(company_name ~ ' · ' ~ doc.label[L] ~ ' · ' ~ doc.period.label) }}"; font-size: 8pt; color: #5B6F78; }
+  @bottom-left { content: "{{ css_str(_('Page') ~ ' ') }}" counter(page) " / " counter(pages); font-size: 8pt; color: #5B6F78; }
+  @bottom-right { content: "{{ css_str(exported_label) }}"; font-size: 8pt; color: #5B6F78; } }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #12303f; }
+h1 { font-size: 16pt; margin: 0 0 4pt; } h2 { font-size: 11.5pt; margin: 14pt 0 5pt; color: #0b5f57; }
+.sub { color: #5B6F78; font-size: 9pt; margin-bottom: 10pt; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 6pt; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th, td { border: 1px solid #C9D6D0; padding: 3pt 4pt; text-align: start; vertical-align: top; }
+th { background: #12303f; color: #fff; font-weight: bold; }
+td.num { text-align: end; direction: ltr; }
+.kv td:first-child { width: 42%; background: #F3F6F4; font-weight: bold; }
+.now { border: 1px solid #0f7f74; background: #E3F2EE; padding: 6pt 8pt; margin-bottom: 8pt; }
+.muted { color: #5B6F78; }
+</style></head><body>
+<h1>{{ doc.label[L] }}</h1>
+<div class="sub">{{ company_name }} · {{ doc.period.label }} ({{ doc.period.start_date }} – {{ doc.period.end_date }})</div>
+
+<div class="now"><b>{{ 'المرحلة الحالية:' if ar else 'Current stage:' }}</b> {{ doc.now.stage }} / 5 —
+  {% for n in doc.now.need %}{{ n[L] }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+
+<table class="kv">
+  {% for lbl, v in meta %}<tr><td>{{ lbl[L] }}</td><td>{{ v_(v, L) }}</td></tr>{% endfor %}
+</table>
+
+<h2>{{ 'الملخص' if ar else 'Summary' }}</h2>
+<table class="kv">{% for lbl, v in doc.summary %}<tr><td>{{ lbl[L] }}</td><td>{{ v_(v, L) }}</td></tr>{% endfor %}</table>
+
+{% for s in doc.sections %}
+<h2>{{ s.title[L] }}</h2>
+{% if s.rows %}
+<table><thead><tr>{% for c in s.columns %}<th>{{ c[L] }}</th>{% endfor %}</tr></thead><tbody>
+  {% for r in s.rows %}<tr>{% for v in r %}<td class="{{ 'num' if loop.index0 in s.numeric }}">{% if v is none %}{% elif loop.index0 in s.numeric and v is number %}{{ '{:,.3f}'.format(v) }}{% else %}{{ v_(v, L) }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="muted">{{ 'لا يوجد.' if ar else 'None.' }}</p>{% endif %}
+{% endfor %}
+<p class="muted">{{ 'الأوقات بتوقيت القاهرة. الملف ده متسجّل في سجل التصدير ومعاه بصمته (SHA-256).' if ar else 'Times are Cairo time. This file is recorded in the export log with its fingerprint (SHA-256).' }}</p>
+</body></html>

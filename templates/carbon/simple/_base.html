@@ -13,6 +13,7 @@
       {% if see_all %}
       <a class="{{ 'active' if active == 'home' }}" href="{{ url_for('carbon.simple', period=p.id) }}">{{ _('Home') }}</a>
       <a class="{{ 'active' if active == 'branches' }}" href="{{ url_for('carbon.simple_branches', period=p.id) }}">{{ _('Branches') }}</a>
+      <a class="{{ 'active' if active == 'reports' }}" href="{{ url_for('carbon.simple_reports', period=p.id) }}">{{ _('Reports') }}</a>
       {% else %}
       <a class="{{ 'active' if active == 'my' }}" href="{{ url_for('carbon.simple_my', period=p.id) }}">{{ _('My bills') }}</a>
       {% endif %}

@@ -1,0 +1,60 @@
+{% extends 'carbon/simple/_base.html' %}
+{% import 'carbon/simple/_m.html' as m with context %}
+{% set L = 1 if get_locale()|string == 'ar' else 0 %}
+{% macro dl(what, fmt, label, primary=False, disabled=False) -%}
+<form method="post" action="{{ url_for('carbon.simple_export', period=p.id) }}" class="d-inline" data-cs-download>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="{{ what }}">
+  <input type="hidden" name="fmt" value="{{ fmt }}">
+  <button class="cs-btn {{ 'cs-btn-primary' if primary }}" type="submit" {{ 'disabled' if disabled }}>{{ label }}</button></form>
+{%- endmacro %}
+{% block cs_body %}
+<div class="cs-reports">
+  <section class="cs-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h1 class="cs-h1">{{ _('Where is the report now?') }}</h1>
+      <div class="d-flex gap-2">{{ dl('timeline', 'pdf', _('Timeline PDF')) }}{{ dl('timeline', 'xlsx', _('Timeline Excel')) }}</div>
+    </div>
+    <div class="cs-now">
+      <div class="cs-now-box cs-now-stage"><div class="cs-muted">{{ _('Current stage') }}</div><b>{{ m.stage_label(now.stage) }}</b></div>
+      <div class="cs-now-box"><div class="cs-muted">{{ _('Needed to move on') }}</div>{% for n in now.need %}<b class="d-block">{{ n[L] }}</b>{% endfor %}</div>
+      <div class="cs-now-box cs-now-date"><div class="cs-muted">{{ _('Next dates') }}</div>
+        {% for lbl, d in now.dates %}<b class="d-block">{{ lbl[L] }} · {{ d }}</b>{% else %}<span class="cs-muted">-</span>{% endfor %}</div>
+    </div>
+    <div class="cs-card-title mt-3">{{ _('Everything that happened') }}</div>
+    <ol class="cs-tl">
+      {% for i in (timeline if show_all else timeline[:25]) %}
+      <li><div class="cs-muted">{{ fmt_time(i.at) }}{% if i.stage %} · {{ stage_labels[i.stage][L] }}{% endif %}</div>
+        <b>{{ i.who ~ ' — ' if i.who }}{{ i.label[L] }}</b>
+        {% if i.site or i.note %}<div class="cs-muted">{{ i.site or '' }}{{ ' · ' if i.site and i.note }}{{ i.note or '' }}</div>{% endif %}</li>
+      {% else %}<li class="cs-muted">{{ _('Nothing yet.') }}</li>{% endfor %}
+    </ol>
+    {% if timeline|length > 25 and not show_all %}<a href="{{ url_for('carbon.simple_reports', period=p.id, all=1) }}">{{ _('See the whole timeline (%(n)s events)', n=timeline|length) }}</a>{% endif %}
+    <div class="cs-muted mt-2">{{ _('Times are Cairo time.') }}</div>
+  </section>
+
+  <div class="d-flex flex-column gap-3">
+    <section class="cs-card">
+      <div class="cs-card-title">{{ _('Download what was done in each stage') }}</div>
+      {% for key in ['collect', 'consultant', 'management', 'verifier', 'submit'] %}
+      {% set i = loop.index %}
+      <div class="cs-stage-row">
+        <div><b class="{{ '' if i <= now.stage else 'cs-muted' }}">{{ i }} · {{ m.stage_label(i) }}</b>
+          <div class="cs-muted">{{ _('in progress now') if i == now.stage else (_('done') if i < now.stage else _('not yet')) }}</div></div>
+        <div class="d-flex gap-1">{{ dl(key, 'pdf', 'PDF', disabled=i > now.stage) }}{{ dl(key, 'xlsx', 'Excel', disabled=i > now.stage) }}</div>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="cs-card">
+      <div class="d-flex justify-content-between"><div class="cs-card-title">{{ _('Export log') }}</div><span class="cs-muted">{{ _('every file, who and when') }}</span></div>
+      {% for x in exports[:12] %}
+      <div class="cs-log">
+        <div><a href="{{ url_for('carbon.simple_export_file', export_id=x.id) }}">{{ x.filename }}</a>
+          <div class="cs-muted">{{ x.user_name or '-' }} · {{ fmt_time(x.exported_at) }} · v{{ x.version }}</div></div>
+        <code class="cs-sha" title="SHA-256 {{ x.sha256 }}">{{ x.sha256[:10] }}…</code>
+      </div>
+      {% else %}<div class="cs-muted">{{ _('No file exported yet.') }}</div>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}
