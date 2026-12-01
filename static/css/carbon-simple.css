@@ -161,3 +161,14 @@
 .cs-pick { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #DCE5E1; border-radius: 12px; cursor: pointer; margin: 0; }
 .cs-pick input { margin-top: 4px; }
 .cs-pick:has(input:checked) { border-color: var(--cs-teal); background: #E3F2EE; }
+
+/* report builder */
+.cs-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-tabs a { padding: 7px 14px; border-radius: 999px; background: #fff; border: 1px solid #DCE5E1; color: var(--cs-navy); text-decoration: none; }
+.cs-tabs a.active { border-color: var(--cs-teal); color: var(--cs-teal-d); font-weight: 700; }
+.cs-builder { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.cs-builder fieldset { min-width: 0; }
+.cs-logo-prev { height: 48px; max-width: 120px; object-fit: contain; border: 1px solid #DCE5E1; border-radius: 8px; padding: 4px; background: #fff; }
+.cs-preview { position: sticky; top: 12px; }
+.cs-pdf { width: 100%; height: 78vh; border: 1px solid #DCE5E1; border-radius: 12px; background: #F3F6F4; }
+@media (max-width: 991px) { .cs-builder { grid-template-columns: 1fr; } .cs-preview { position: static; } .cs-pdf { height: 60vh; } }

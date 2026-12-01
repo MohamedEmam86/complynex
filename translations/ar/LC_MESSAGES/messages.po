@@ -47803,3 +47803,190 @@ msgstr "تعديل القيمة (نسخة جديدة والتاريخ محفوظ
 
 msgid "unknown branch"
 msgstr "فرع مش معروف"
+
+msgid "Company report"
+msgstr "تقرير الشركة"
+
+msgid "The template is kept for this company only."
+msgstr "القالب بيتحفظ للشركة دي بس."
+
+msgid "Back to reports"
+msgstr "رجوع للتقارير"
+
+msgid "Templates"
+msgstr "القوالب"
+
+msgid "Company identity"
+msgstr "هوية الشركة"
+
+msgid "Template name"
+msgstr "اسم القالب"
+
+msgid "Logo"
+msgstr "اللوجو"
+
+msgid "Logo (PNG, JPG or SVG, up to 2 MB)"
+msgstr "اللوجو (PNG أو JPG أو SVG، أقصى حجم 2 ميجا)"
+
+msgid "Name in Arabic"
+msgstr "الاسم بالعربي"
+
+msgid "Name in English"
+msgstr "الاسم بالإنجليزي"
+
+msgid "Sub-line (optional)"
+msgstr "سطر فرعي (اختياري)"
+
+msgid "Main colour"
+msgstr "اللون الأساسي"
+
+msgid "Consultant in the report"
+msgstr "الاستشاري في التقرير"
+
+#, python-format
+msgid "Mention \"Prepared by %(name)s\""
+msgstr "اذكر «أُعد بواسطة %(name)s»"
+
+msgid "you can remove it any time"
+msgstr "تقدر تشيلها في أي وقت"
+
+msgid "Where?"
+msgstr "تظهر فين؟"
+
+msgid "Footer"
+msgstr "الفوتر"
+
+msgid "Cover"
+msgstr "الغلاف"
+
+msgid "Both"
+msgstr "الاتنين"
+
+msgid "Consultant logo next to the sentence"
+msgstr "لوجو الاستشاري جنب الجملة"
+
+msgid "\"About the consultant\" page at the end"
+msgstr "صفحة «عن الاستشاري» في آخر التقرير"
+
+msgid "Consultant name"
+msgstr "اسم الاستشاري"
+
+msgid "About the consultant"
+msgstr "نبذة عن الاستشاري"
+
+msgid "Free text (address, commercial register, disclaimer)"
+msgstr "نص حر (العنوان، السجل التجاري، إخلاء المسؤولية)"
+
+msgid "\"Page x of y\""
+msgstr "«صفحة x من y»"
+
+msgid "Issue date"
+msgstr "تاريخ الإصدار"
+
+msgid "Confidential"
+msgstr "سري"
+
+msgid "Content"
+msgstr "المحتوى"
+
+msgid "Report language"
+msgstr "لغة التقرير"
+
+msgid "Sections"
+msgstr "الأقسام"
+
+msgid "Executive summary"
+msgstr "الملخص التنفيذي"
+
+msgid "Boundary and method"
+msgstr "الحدود والمنهجية"
+
+msgid "Emissions by source and branch"
+msgstr "الانبعاثات حسب المصدر والفرع"
+
+msgid "Data quality and uncertainty"
+msgstr "جودة البيانات وعدم اليقين"
+
+msgid "Offsetting and certificates"
+msgstr "التعويض والشهادات"
+
+msgid "Annex: bills table"
+msgstr "ملحق: جدول الفواتير"
+
+msgid "Cover and an approval page with signature places"
+msgstr "غلاف وصفحة اعتماد فيها أماكن التوقيع"
+
+msgid "Default template"
+msgstr "القالب الافتراضي"
+
+msgid "Save the template"
+msgstr "احفظ القالب"
+
+msgid "Save as a new template"
+msgstr "احفظه كقالب جديد"
+
+msgid "Live preview"
+msgstr "معاينة مباشرة"
+
+msgid "Open the preview"
+msgstr "افتح المعاينة"
+
+msgid "Download the PDF"
+msgstr "نزّل PDF"
+
+msgid "The period is approved: the downloaded file is the approved copy, with its version and fingerprint. The same template always gives back the same file; a change makes a new version."
+msgstr "الفترة اتعتمدت: الملف اللي هيتنزّل هو النسخة المعتمدة برقم الإصدار والبصمة. نفس القالب بيرجّع نفس الملف دايماً، وأي تعديل بيطلع إصدار جديد."
+
+msgid "\"Draft\" is removed by itself once the period is approved and replaced by \"Approved copy\" with the version and the fingerprint."
+msgstr "«مسودة» بتتشال لوحدها بعد اعتماد الفترة، وتتبدل بـ«نسخة معتمدة» ورقم الإصدار والبصمة."
+
+msgid "The report and the verifier files"
+msgstr "التقرير وملفات المُحقِّق"
+
+msgid "Company report (PDF)"
+msgstr "تقرير الشركة (PDF)"
+
+msgid "Your logo, header and footer; \"Draft\" until the period is approved."
+msgstr "باللوجو والهيدر والفوتر بتوعكم، و«مسودة» لحد ما الفترة تتعتمد."
+
+msgid "Prepare"
+msgstr "جهّز"
+
+msgid "Calculations (Excel)"
+msgstr "الحسابات (Excel)"
+
+msgid "Every figure is a live formula down to the bill."
+msgstr "كل رقم معادلة حيّة توصّل لحد الفاتورة."
+
+msgid "Bill photos by branch, month and type, an index, and the report."
+msgstr "صور الفواتير حسب الفرع والشهر والنوع، وفهرس، والتقرير."
+
+msgid "give the template a name"
+msgstr "اكتب اسم للقالب"
+
+msgid "the colour must look like #0F7F74"
+msgstr "اللون لازم يكون بالشكل ده #0F7F74"
+
+msgid "choose at least one section"
+msgstr "اختار قسم واحد على الأقل"
+
+msgid "the logo file is empty"
+msgstr "ملف اللوجو فاضي"
+
+msgid "the logo is larger than 2 MB"
+msgstr "اللوجو أكبر من 2 ميجا"
+
+msgid "this SVG contains scripts or external links: save it again as a plain image"
+msgstr "ملف الـSVG ده فيه سكريبت أو روابط خارجية: احفظه تاني كصورة عادية"
+
+msgid "the logo must be a PNG, JPG or SVG image"
+msgstr "اللوجو لازم يكون صورة PNG أو JPG أو SVG"
+
+msgid "Template saved."
+msgstr "القالب اتحفظ."
+
+msgid "the logo image is too large: save it smaller"
+msgstr "صورة اللوجو كبيرة جداً: احفظها بحجم أصغر"
+
+msgid "the logo file is damaged or not a real image"
+msgstr "ملف اللوجو بايظ أو مش صورة حقيقية"

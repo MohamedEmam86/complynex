@@ -61,6 +61,8 @@ EVENT_LABEL = {
     'bill_returned': ('Bill returned to the branch', 'فاتورة رجعت للفرع'), 'bill_resubmitted': ('Branch answered a returned bill', 'الفرع رد على فاتورة راجعة'),
     'no_bill': ('No bill this month (confirmed)', 'مفيش فاتورة الشهر ده (متأكدة)'), 'reminder': ('Reminder sent', 'تذكير اتبعت'),
     'responsible_set': ('Responsible person set', 'تحديد المسؤول'), 'export': ('File exported', 'ملف اتصدّر'),
+    'export_again': ('Approved file downloaded again (same copy)', 'الملف المعتمد اتنزّل تاني (نفس النسخة)'),
+    'report_template': ('Report template saved', 'قالب التقرير اتحفظ'),
     'submit': ('Sent to the consultant for review', 'اتبعت للاستشاري للمراجعة'), 'review': ('Consultant review done', 'مراجعة الاستشاري خلصت'),
     'approve': ('Approved by management', 'الإدارة اعتمدت'), 'return': ('Returned for correction', 'رجع للتصحيح'),
     'unlock': ('Approval reopened', 'الاعتماد اتفتح تاني'), 'sent_to_verifier': ('Sent to the independent verifier', 'اتبعت للمُحقِّق المستقل'),
@@ -393,26 +395,67 @@ def timeline_doc(period_id, db=None):
                                                                 ('What', 'إيه'), ('Branch', 'الفرع'), ('Note', 'ملاحظة')], rows)]}
 
 
-def record_export(period_id, kind, stage, data, filename, user, status=None, db=None):
-    """Store the exact bytes that left the system and their SHA-256; log it on the timeline. Returns the row id."""
+def next_version(period_id, kind, stage=None, db=None):
+    """Lock the period's exports (until commit, so two quick clicks cannot take the same number) and give the next
+    version of this kind of file."""
+    db = db or get_db()
+    db.execute("SELECT pg_advisory_xact_lock(%s, %s)", (7202, int(period_id)))
+    return db.execute("SELECT COALESCE(max(version), 0) + 1 AS v FROM carbon_exports WHERE reporting_period_id = %s "
+                      "AND kind = %s AND COALESCE(stage, '') = %s", (period_id, kind, stage or '')).fetchone()['v']
+
+
+def stored_export(period_id, kind, key, db=None):
+    """The last stored file of this kind with this content key (an approved report is served again, unchanged)."""
+    db = db or get_db()
+    try:
+        r = db.execute("""SELECT * FROM carbon_exports WHERE reporting_period_id = %s AND kind = %s AND content_key = %s
+                          ORDER BY id DESC LIMIT 1""", (period_id, kind, key)).fetchone()
+        return dict(r) if r else None
+    except Exception:
+        db.rollback()
+        return None
+
+
+def export_dir(period_id):
+    """(relative, absolute) folder of the stored copies of a period."""
+    from flask import current_app
+    rel_dir = os.path.join('uploads', 'carbon_exports', str(int(period_id)))
+    full = os.path.join(current_app.root_path, rel_dir)
+    os.makedirs(full, exist_ok=True)
+    return rel_dir, full
+
+
+def record_export(period_id, kind, stage, data, filename, user, status=None, db=None, template_id=None, content_key=None,
+                  path=None):
+    """Store the exact bytes that left the system and their SHA-256; log it on the timeline.
+    data: the bytes, or None with path: a finished file in the export folder (moved into place, hashed by chunks).
+    Returns (row id, sha256, version, stored relative path)."""
     from flask import current_app
     db = db or get_db()
-    sha = hashlib.sha256(data).hexdigest()
-    # one export at a time per period, so two quick clicks cannot both take the same version number
-    db.execute("SELECT pg_advisory_xact_lock(%s, %s)", (7202, int(period_id)))
-    version = (db.execute("SELECT COALESCE(max(version), 0) + 1 AS v FROM carbon_exports WHERE reporting_period_id = %s AND kind = %s AND COALESCE(stage, '') = %s",
-                          (period_id, kind, stage or '')).fetchone()['v'])
-    rel_dir = os.path.join('uploads', 'carbon_exports', str(int(period_id)))
-    os.makedirs(os.path.join(current_app.root_path, rel_dir), exist_ok=True)
+    if data is None:
+        h = hashlib.sha256()
+        with open(path, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b''):
+                h.update(chunk)
+        sha, size = h.hexdigest(), os.path.getsize(path)
+    else:
+        sha, size = hashlib.sha256(data).hexdigest(), len(data)
+    version = next_version(period_id, kind, stage, db)
+    rel_dir, _ = export_dir(period_id)
     safe = ''.join(ch for ch in filename if ch.isalnum() or ch in '._-')[:120] or 'export'
     rel = os.path.join(rel_dir, f"{sha[:12]}_{safe}").replace('\\', '/')
     full = os.path.join(current_app.root_path, rel)
-    with open(full + '.part', 'wb') as fh:
-        fh.write(data)
-    os.replace(full + '.part', full)
+    if data is None:
+        os.replace(path, full)
+    else:
+        with open(full + '.part', 'wb') as fh:
+            fh.write(data)
+        os.replace(full + '.part', full)
     xid = db.execute("""INSERT INTO carbon_exports (reporting_period_id, kind, stage, version, sha256, size_bytes, status_at_export,
-                        filename, storage_path, exported_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                     (period_id, kind, stage, version, sha, len(data), status, safe, rel, user.id)).fetchone()['id']
+                        filename, storage_path, exported_by, template_id, content_key)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                     (period_id, kind, stage, version, sha, size, status, safe, rel, user.id, template_id,
+                      content_key)).fetchone()['id']
     db.commit()
     X.log(period_id, 'export', user.id, None, None, f"{safe} · v{version}", {'export_id': xid, 'sha256': sha, 'kind': kind}, db)
-    return xid, sha, version
+    return xid, sha, version, rel

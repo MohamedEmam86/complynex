@@ -34,6 +34,24 @@
 
   <div class="d-flex flex-column gap-3">
     <section class="cs-card">
+      <div class="cs-card-title">{{ _('The report and the verifier files') }}</div>
+      <div class="cs-stage-row">
+        <div><b>{{ _('Company report (PDF)') }}</b><div class="cs-muted">{{ _('Your logo, header and footer; "Draft" until the period is approved.') }}</div></div>
+        <a class="cs-btn cs-btn-primary" href="{{ url_for('carbon.simple_report_builder', period=p.id) }}"><i class="bi bi-file-earmark-richtext"></i> {{ _('Prepare') }}</a>
+      </div>
+      <div class="cs-stage-row">
+        <div><b>{{ _('Calculations (Excel)') }}</b><div class="cs-muted">{{ _('Every figure is a live formula down to the bill.') }}</div></div>
+        <form method="post" action="{{ url_for('carbon.simple_calc', period=p.id) }}" data-cs-download><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="cs-btn" type="submit">Excel</button></form>
+      </div>
+      <div class="cs-stage-row">
+        <div><b>{{ _('Evidence pack (ZIP)') }}</b><div class="cs-muted">{{ _('Bill photos by branch, month and type, an index, and the report.') }}</div></div>
+        <form method="post" action="{{ url_for('carbon.simple_evidence', period=p.id) }}" data-cs-download><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="cs-btn" type="submit">ZIP</button></form>
+      </div>
+    </section>
+
+    <section class="cs-card">
       <div class="cs-card-title">{{ _('Download what was done in each stage') }}</div>
       {% for key in ['collect', 'consultant', 'management', 'verifier', 'submit'] %}
       {% set i = loop.index %}

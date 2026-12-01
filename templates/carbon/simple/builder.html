@@ -1,0 +1,97 @@
+{% extends 'carbon/simple/_base.html' %}
+{#- Report template: identity, consultant mention, footer, content; live preview of the saved template. -#}
+{% block cs_body %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><h1 class="cs-h1">{{ _('Company report') }}</h1>
+    <div class="cs-muted">{{ _('The template is kept for this company only.') }}</div></div>
+  <a class="cs-btn" href="{{ url_for('carbon.simple_reports', period=p.id) }}"><i class="bi bi-arrow-right"></i> {{ _('Back to reports') }}</a>
+</div>
+<nav class="cs-tabs mb-3" aria-label="{{ _('Templates') }}">
+  {% for x in templates %}<a class="{{ 'active' if x.id == t.id }}" href="{{ url_for('carbon.simple_report_builder', period=p.id, template=x.id) }}">{{ x.name }}{% if x.is_default %} ★{% endif %}</a>{% endfor %}
+</nav>
+
+<div class="cs-builder">
+  <form method="post" enctype="multipart/form-data" class="d-flex flex-column gap-3" action="{{ url_for('carbon.simple_report_builder', period=p.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="template_id" value="{{ t.id }}">
+    <fieldset class="cs-card" {{ 'disabled' if not can_edit }}>
+      <div class="cs-card-title">{{ _('Company identity') }}</div>
+      <label class="form-label" for="b-name">{{ _('Template name') }}</label>
+      <input id="b-name" name="name" class="form-control mb-2" value="{{ t.name }}" maxlength="120" required>
+      <div class="d-flex align-items-center gap-3 mb-2">
+        {% if t.logo_path %}<img class="cs-logo-prev" src="{{ url_for('carbon.simple_report_logo', tid=t.id) }}" alt="{{ _('Logo') }}">{% endif %}
+        <div class="flex-grow-1"><label class="form-label" for="b-logo">{{ _('Logo (PNG, JPG or SVG, up to 2 MB)') }}</label>
+          <input id="b-logo" type="file" name="logo" class="form-control" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml">
+          {% if t.logo_path %}<label class="form-check mt-1"><input class="form-check-input" type="checkbox" name="remove_logo" value="1"> {{ _('Remove the logo') }}</label>{% endif %}</div>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" for="b-ar">{{ _('Name in Arabic') }}</label><input id="b-ar" name="company_name_ar" class="form-control" value="{{ t.company_name_ar or '' }}" maxlength="200"></div>
+        <div class="col-md-6"><label class="form-label" for="b-en">{{ _('Name in English') }}</label><input id="b-en" name="company_name_en" class="form-control" value="{{ t.company_name_en or '' }}" maxlength="200" dir="ltr"></div>
+        <div class="col-md-8"><label class="form-label" for="b-sub">{{ _('Sub-line (optional)') }}</label><input id="b-sub" name="subtitle" class="form-control" value="{{ t.subtitle or '' }}" maxlength="300"></div>
+        <div class="col-md-4"><label class="form-label" for="b-col">{{ _('Main colour') }}</label><input id="b-col" type="color" name="primary_color" class="form-control form-control-color w-100" value="{{ t.primary_color }}"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="cs-card" {{ 'disabled' if not can_edit }}>
+      <div class="cs-card-title">{{ _('Consultant in the report') }}</div>
+      <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="consultant_on" value="1" {{ 'checked' if t.consultant_on }}>
+        {{ _('Mention "Prepared by %(name)s"', name=t.consultant_name) }} <span class="cs-muted">· {{ _('you can remove it any time') }}</span></label>
+      <div class="mb-2"><span class="form-label d-block">{{ _('Where?') }}</span>
+        {% for k, lbl in [('footer', _('Footer')), ('cover', _('Cover')), ('both', _('Both'))] %}
+        <label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="consultant_where" value="{{ k }}" {{ 'checked' if t.consultant_where == k }}> {{ lbl }}</label>{% endfor %}</div>
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="consultant_logo" value="1" {{ 'checked' if t.consultant_logo }}> {{ _('Consultant logo next to the sentence') }}</label>
+      <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="consultant_about" value="1" {{ 'checked' if t.consultant_about }}> {{ _('"About the consultant" page at the end') }}</label>
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" for="b-cn">{{ _('Consultant name') }}</label><input id="b-cn" name="consultant_name" class="form-control" value="{{ t.consultant_name }}" maxlength="200"></div>
+        <div class="col-md-6"><label class="form-label" for="b-cr">{{ _('Registration number') }}</label><input id="b-cr" name="consultant_reg" class="form-control" value="{{ t.consultant_reg or '' }}" maxlength="120"></div>
+        <div class="col-12"><label class="form-label" for="b-ca">{{ _('About the consultant') }}</label><textarea id="b-ca" name="consultant_about_text" class="form-control" rows="2" maxlength="2000">{{ t.consultant_about_text or '' }}</textarea></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="cs-card" {{ 'disabled' if not can_edit }}>
+      <div class="cs-card-title">{{ _('Footer') }}</div>
+      <label class="form-label" for="b-ft">{{ _('Free text (address, commercial register, disclaimer)') }}</label>
+      <input id="b-ft" name="footer_text" class="form-control mb-2" value="{{ t.footer_text or '' }}" maxlength="500">
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="page_numbers" value="1" {{ 'checked' if t.page_numbers }}> {{ _('"Page x of y"') }}</label>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="issue_date" value="1" {{ 'checked' if t.issue_date }}> {{ _('Issue date') }}</label>
+      <div class="mt-2"><span class="form-label d-block">{{ _('Classification') }}</span>
+        {% for k, lbl in [('public', _('Public')), ('internal', _('Internal')), ('confidential', _('Confidential'))] %}
+        <label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="classification" value="{{ k }}" {{ 'checked' if t.classification == k }}> {{ lbl }}</label>{% endfor %}</div>
+    </fieldset>
+
+    <fieldset class="cs-card" {{ 'disabled' if not can_edit }}>
+      <div class="cs-card-title">{{ _('Content') }}</div>
+      <span class="form-label d-block">{{ _('Report language') }}</span>
+      {% for k, lbl in [('ar', _('Arabic')), ('en', _('English')), ('both', _('Both'))] %}
+      <label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="lang" value="{{ k }}" {{ 'checked' if t.lang == k }}> {{ lbl }}</label>{% endfor %}
+      <span class="form-label d-block mt-2">{{ _('Sections') }}</span>
+      {% set labels = {'summary': _('Executive summary'), 'boundary': _('Boundary and method'), 'emissions': _('Emissions by source and branch'),
+                       'quality': _('Data quality and uncertainty'), 'offsets': _('Offsetting and certificates'), 'annex': _('Annex: bills table')} %}
+      {% for k, _pair in sections %}
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="sections" value="{{ k }}" {{ 'checked' if k in t.sections }}> {{ labels[k] }}</label>{% endfor %}
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="cover" value="1" {{ 'checked' if t.cover }}> {{ _('Cover and an approval page with signature places') }}</label>
+      <label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="is_default" value="1" {{ 'checked' if t.is_default }}> {{ _('Default template') }}</label>
+    </fieldset>
+
+    {% if can_edit %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="cs-btn cs-btn-primary" type="submit">{{ _('Save the template') }}</button>
+      <button class="cs-btn" type="submit" name="as_new" value="1">{{ _('Save as a new template') }}</button>
+    </div>
+    {% endif %}
+  </form>
+
+  <section class="cs-card cs-preview">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div class="cs-card-title m-0">{{ _('Live preview') }}</div>
+      <div class="d-flex gap-2">
+        <a class="cs-btn" href="{{ url_for('carbon.simple_report_preview', period=p.id, template=t.id) }}" target="_blank" rel="noopener">{{ _('Open the preview') }}</a>
+        <form method="post" action="{{ url_for('carbon.simple_report_download', period=p.id) }}" data-cs-download>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="template" value="{{ t.id }}">
+          <button class="cs-btn cs-btn-primary" type="submit"><i class="bi bi-download"></i> {{ _('Download the PDF') }}</button></form>
+      </div>
+    </div>
+    <iframe class="cs-pdf" src="{{ url_for('carbon.simple_report_preview', period=p.id, template=t.id) }}" title="{{ _('Live preview') }}"></iframe>
+    <div class="cs-muted mt-2">{% if locked %}{{ _('The period is approved: the downloaded file is the approved copy, with its version and fingerprint. The same template always gives back the same file; a change makes a new version.') }}{% else %}{{ _('"Draft" is removed by itself once the period is approved and replaced by "Approved copy" with the version and the fingerprint.') }}{% endif %}</div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,199 @@
+{#- The company's carbon footprint report (WeasyPrint). d = carbon/report.report_doc, t = template row,
+    mark = 'draft' | 'approved' | 'preview', version, issued (Cairo time), logo / clogo (data URIs), css_str. -#}
+{%- set lang = t.lang -%}
+{%- set rtl = lang != 'en' -%}
+{%- macro T(en, ar) -%}{% if lang == 'en' %}{{ en }}{% elif lang == 'ar' %}{{ ar }}{% else %}{{ ar }} <span class="en">{{ en }}</span>{% endif %}{%- endmacro -%}
+{%- macro P(pair) -%}{{ T(pair[0], pair[1]) }}{%- endmacro -%}
+{%- macro n3(v) -%}{{ '{:,.3f}'.format(v or 0) }}{%- endmacro -%}
+{%- set cname = (t.company_name_en if lang == 'en' else t.company_name_ar) or t.company_name_ar or t.company_name_en or company_name -%}
+{%- set cls = classes[t.classification] -%}
+{%- set mention = t.consultant_on -%}
+{%- set m_footer = mention and t.consultant_where in ('footer', 'both') -%}
+{%- set m_cover = mention and t.consultant_where in ('cover', 'both') -%}
+{%- set title = ('Carbon footprint report', 'تقرير البصمة الكربونية') -%}
+{%- set secs = t.sections -%}
+{%- set c = t.primary_color -%}
+{%- set no = namespace(i=0) -%}
+<!doctype html><html lang="{{ 'en' if lang == 'en' else 'ar' }}" dir="{{ 'rtl' if rtl else 'ltr' }}"><head><meta charset="utf-8">
+<title>{{ title[0 if lang == 'en' else 1] }} — {{ d.period.label }}</title>
+<style>
+@page { size: A4; margin: 3.1cm 1.6cm 2.6cm 1.6cm;
+  @top-center { content: element(hdr); width: 100%; }
+  @bottom-center { content: element(ftr); width: 100%; }
+}
+@page cover { margin: 2cm 1.8cm;
+  @top-center { content: none; } @bottom-center { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.5pt; color: #12303f; line-height: 1.45; }
+.en { color: #5B6F78; font-size: .82em; }
+th .en { color: rgba(255, 255, 255, .78); }
+.hdr { position: running(hdr); display: flex; align-items: center; gap: 10pt; border-bottom: 2pt solid {{ c }}; padding-bottom: 5pt; }
+.hdr img { height: 30pt; max-width: 90pt; }
+.hdr .nm { font-weight: bold; font-size: 10pt; }
+.hdr .sub { color: #5B6F78; font-size: 7.5pt; }
+.hdr .cls { margin-{{ 'right' if rtl else 'left' }}: auto; border: 1pt solid {{ c }}; color: {{ c }}; border-radius: 8pt; padding: 1pt 7pt; font-size: 7.5pt; }
+.ftr { position: running(ftr); border-top: 1pt solid #C9D6D0; padding-top: 4pt; font-size: 7.5pt; color: #5B6F78; }
+.ftr .row { display: flex; gap: 8pt; justify-content: space-between; }
+.ftr img { height: 11pt; vertical-align: middle; }
+.pg::after { content: "{{ css_str(page_word[0]) }}" counter(page) "{{ css_str(page_word[1]) }}" counter(pages); }
+.wm { position: fixed; top: 38%; left: -10%; width: 120%; text-align: center; transform: rotate(-28deg);
+      font-size: {{ '58pt' if mark == 'approved' or d.locked else '96pt' }}; font-weight: bold; color: {{ 'rgba(15, 127, 116, .08)' if mark == 'approved' or d.locked else 'rgba(198, 40, 40, .10)' }}; z-index: -1; }
+h1 { font-size: 20pt; margin: 0 0 6pt; color: {{ c }}; }
+h2 { font-size: 13pt; color: {{ c }}; margin: 18pt 0 6pt; border-bottom: 1pt solid #DCE5E1; padding-bottom: 3pt; }
+h3 { font-size: 10.5pt; margin: 10pt 0 4pt; }
+p { margin: 0 0 6pt; }
+table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; }
+tr { page-break-inside: avoid; }
+th, td { border: 1px solid #C9D6D0; padding: 3pt 5pt; text-align: start; vertical-align: top; }
+th { background: {{ c }}; color: #fff; font-weight: bold; }
+td.num, th.num { text-align: end; direction: ltr; white-space: nowrap; }
+.kpi { display: flex; gap: 8pt; margin: 6pt 0 10pt; }
+.kpi div { flex: 1; border: 1pt solid #DCE5E1; border-radius: 6pt; padding: 6pt 8pt; }
+.kpi b { display: block; font-size: 15pt; color: {{ c }}; direction: ltr; text-align: start; }
+.muted { color: #5B6F78; }
+.note { background: #F3F6F4; border-{{ 'right' if rtl else 'left' }}: 3pt solid {{ c }}; padding: 5pt 8pt; margin: 6pt 0; }
+.cover { page: cover; page-break-after: always; display: flex; flex-direction: column; min-height: 25cm; }
+.cover .top { display: flex; align-items: center; gap: 14pt; border-bottom: 3pt solid {{ c }}; padding-bottom: 12pt; }
+.cover .top img { height: 60pt; max-width: 160pt; }
+.cover .t { margin-top: 70pt; }
+.cover .t h1 { font-size: 28pt; }
+.cover .meta td:first-child { width: 38%; background: #F3F6F4; font-weight: bold; }
+.cover .by { margin-top: 18pt; color: #5B6F78; }
+.cover .by img { height: 18pt; vertical-align: middle; }
+.sign td { height: 34pt; }
+.sign th { background: #F3F6F4; color: #12303f; }
+.break { page-break-before: always; }
+</style></head><body>
+
+<div class="hdr">
+  {% if logo %}<img src="{{ logo }}" alt="">{% endif %}
+  <div><div class="nm">{{ cname }}</div><div class="sub">{{ P(title) }} · {{ d.period.label }}{% if t.subtitle %} · {{ t.subtitle }}{% endif %}</div></div>
+  <span class="cls">{{ P(cls) }}</span>
+</div>
+<div class="ftr">
+  <div class="row"><span>{{ t.footer_text or '' }}</span>
+    <span>{% if t.issue_date %}{{ T('Issued', 'تاريخ الإصدار') }}: {{ issued }}{% endif %}{% if t.issue_date and t.page_numbers %} · {% endif %}{% if t.page_numbers %}<span class="pg"></span>{% endif %}</span></div>
+  <div class="row"><span>{% if mark == 'approved' %}{{ T('Approved copy', 'نسخة معتمدة') }} · {{ T('version', 'الإصدار') }} {{ version }} · {{ T('data fingerprint', 'بصمة البيانات') }} {{ d.figures_hash[:16] }}{% elif mark == 'draft' %}{{ T('Draft', 'مسودة') }}{% if version %} · {{ T('version', 'الإصدار') }} {{ version }}{% endif %}{% else %}{{ T('Preview, not a file of record', 'معاينة، مش نسخة رسمية') }}{% endif %}</span>
+    {% if m_footer %}<span>{% if t.consultant_logo and clogo %}<img src="{{ clogo }}" alt=""> {% endif %}{{ T('Prepared by', 'أُعد بواسطة') }} {{ t.consultant_name }}</span>{% endif %}</div>
+</div>
+{%- set wm = ('APPROVED', 'نسخة معتمدة') if mark == 'approved' else (('PREVIEW', 'معاينة') if mark == 'preview' and d.locked else ('DRAFT', 'مسودة')) -%}
+<div class="wm">{{ wm[0] if lang == 'en' else wm[1] }}</div>
+
+{% if t.cover %}
+<section class="cover">
+  <div class="top">{% if logo %}<img src="{{ logo }}" alt="">{% endif %}
+    <div><div class="nm" style="font-size: 15pt; font-weight: bold;">{{ cname }}</div>{% if t.subtitle %}<div class="muted">{{ t.subtitle }}</div>{% endif %}</div></div>
+  <div class="t">
+    <h1>{{ P(title) }}</h1>
+    <div class="muted" style="font-size: 12pt;">{{ d.period.label }} ({{ d.period.start_date }} – {{ d.period.end_date }})</div>
+    <table class="meta" style="margin-top: 22pt;">
+      <tr><td>{{ T('Status', 'الحالة') }}</td><td>{{ T('Approved', 'معتمد') if d.locked else T('Draft — not approved yet', 'مسودة — لسه ما اتعتمدتش') }}</td></tr>
+      <tr><td>{{ T('Version', 'الإصدار') }}</td><td>{{ version or '—' }}</td></tr>
+      <tr><td>{{ T('Classification', 'تصنيف السرية') }}</td><td>{{ P(cls) }}</td></tr>
+      <tr><td>{{ T('Data fingerprint (SHA-256)', 'بصمة البيانات (SHA-256)') }}</td><td style="direction: ltr; font-size: 7.5pt;">{{ d.figures_hash }}</td></tr>
+      {% if t.issue_date %}<tr><td>{{ T('Issued', 'تاريخ الإصدار') }}</td><td>{{ issued }}</td></tr>{% endif %}
+    </table>
+    {% if m_cover %}<div class="by">{% if t.consultant_logo and clogo %}<img src="{{ clogo }}" alt=""> {% endif %}{{ T('Prepared by', 'أُعد بواسطة') }} {{ t.consultant_name }}</div>{% endif %}
+  </div>
+  <div style="margin-top: auto;">
+    <h3>{{ T('Approval', 'الاعتماد') }}</h3>
+    <table class="sign">
+      <tr><th>{{ T('Role', 'الدور') }}</th><th>{{ T('Name', 'الاسم') }}</th><th>{{ T('Date', 'التاريخ') }}</th><th>{{ T('Signature', 'التوقيع') }}</th></tr>
+      {% for key, lbl in [('prepared', ('Prepared by', 'أعدّه')), ('reviewed', ('Reviewed by', 'راجعه')), ('approved', ('Approved by (management)', 'اعتمده (الإدارة)'))] %}
+      {% set s = d.signers[key] %}
+      <tr><td>{{ P(lbl) }}</td><td>{{ s[0] or '' }}</td><td>{{ fmt_time(s[1]) if s[1] else '' }}</td><td></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if 'summary' in secs %}{% set no.i = no.i + 1 %}
+<h2>{{ no.i }}. {{ T('Executive summary', 'الملخص التنفيذي') }}</h2>
+<div class="kpi">
+  <div>{{ T('Scope 1 (direct)', 'النطاق 1 (مباشر)') }}<b>{{ n3(d.totals.scope1) }}</b></div>
+  <div>{{ T('Scope 2 (electricity, location-based)', 'النطاق 2 (الكهرباء، حسب الموقع)') }}<b>{{ n3(d.totals.scope2_location) }}</b></div>
+  <div>{{ T('Total', 'الإجمالي') }}<b>{{ n3(d.totals.total_location_based) }}</b></div>
+</div>
+<p class="muted">{{ T('All figures in ' ~ unit[0] ~ '.', 'كل الأرقام بالـ' ~ unit[1] ~ '.') }}</p>
+{% if not d.locked %}<div class="note">{{ T('These are the emissions recorded so far for the period. They become final when the period is approved; until then no comparison or improvement is stated.', 'دي الانبعاثات المسجّلة حتى الآن عن الفترة. بتبقى نهائية بعد اعتماد الفترة، ولحد كده مفيش مقارنة ولا حكم على التحسن.') }}</div>{% endif %}
+<table>
+  <tr><td>{{ T('Reporting period', 'فترة التقرير') }}</td><td>{{ d.period.label }} ({{ d.period.start_date }} – {{ d.period.end_date }})</td></tr>
+  <tr><td>{{ T('Branches', 'الفروع') }}</td><td>{{ d.branches }}</td></tr>
+  <tr><td>{{ T('Bills collected', 'الفواتير اللي اتجمعت') }}</td><td>{{ d.progress.done }} / {{ d.progress.total }}{% if d.progress.pct is not none %} ({{ d.progress.pct }}%){% endif %}</td></tr>
+  {% if d.totals.scope2_market != d.totals.scope2_location %}<tr><td>{{ T('Scope 2 market-based', 'النطاق 2 حسب السوق') }}</td><td class="num">{{ n3(d.totals.scope2_market) }}</td></tr>{% endif %}
+  {% if d.totals.scope3 %}<tr><td>{{ T('Scope 3 (reported separately)', 'النطاق 3 (يُفصح عنه منفصلاً)') }}</td><td class="num">{{ n3(d.totals.scope3) }}</td></tr>{% endif %}
+  {% if d.totals.separately_reported_tco2e %}<tr><td>{{ T('Other gases reported separately (not in the totals)', 'غازات أخرى يُفصح عنها منفصلة (مش في الإجمالي)') }}</td><td class="num">{{ n3(d.totals.separately_reported_tco2e) }}</td></tr>{% endif %}
+</table>
+{% endif %}
+
+{% if 'boundary' in secs %}{% set no.i = no.i + 1 %}
+<h2>{{ no.i }}. {{ T('Boundary and method', 'الحدود والمنهجية') }}</h2>
+<p>{{ T('The inventory follows the GHG Protocol Corporate Standard. Each figure is the activity (from the bill) multiplied by the emission factor in force in that month; the factor version used is stored with every entry.', 'الحصر متبع بروتوكول غازات الاحتباس الحراري للشركات. كل رقم = النشاط (من الفاتورة) × معامل الانبعاث الساري في الشهر ده، ونسخة المعامل المستخدمة متسجّلة مع كل بند.') }}</p>
+<table>
+  <tr><td>{{ T('Consolidation approach', 'أسلوب التجميع') }}</td><td>{{ P(d.approach) }}</td></tr>
+  <tr><td>{{ T('Scopes included', 'النطاقات المشمولة') }}</td><td>{% for s in d.scopes %}{{ P(s) }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+  <tr><td>{{ T('Global warming potentials', 'معاملات الاحترار العالمي') }}</td><td>{{ d.gwp|join(', ') or '—' }}</td></tr>
+</table>
+<h3>{{ T('Emission factor sources', 'مصادر معاملات الانبعاث') }}</h3>
+<table><tr><th>{{ T('Source', 'المصدر') }}</th><th>{{ T('Year', 'السنة') }}</th><th class="num">{{ T('Entries', 'البنود') }}</th></tr>
+  {% for f in d.factors %}<tr><td>{{ f.source }}</td><td>{{ f.vintage or '' }}</td><td class="num">{{ f.entries }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if 'emissions' in secs %}{% set no.i = no.i + 1 %}
+<h2>{{ no.i }}. {{ T('Emissions by source and branch', 'الانبعاثات حسب المصدر والفرع') }}</h2>
+<h3>{{ T('By source', 'حسب المصدر') }}</h3>
+<table><tr><th>{{ T('Source', 'المصدر') }}</th><th class="num">{{ T('tCO2e', 'طن مكافئ') }}</th><th class="num">%</th></tr>
+  {% for key, v, pc in d.by_source %}{% set lbl, sc = key %}<tr><td>{{ P(lbl) }} ({{ P(sc) }})</td><td class="num">{{ n3(v) }}</td><td class="num">{{ pc if pc is not none else '' }}</td></tr>{% else %}<tr><td colspan="3" class="muted">{{ T('Nothing recorded yet.', 'لسه مفيش حاجة متسجّلة.') }}</td></tr>{% endfor %}</table>
+<h3>{{ T('By branch', 'حسب الفرع') }}</h3>
+<table><tr><th>{{ T('Branch', 'الفرع') }}</th><th class="num">{{ T('tCO2e', 'طن مكافئ') }}</th><th class="num">%</th></tr>
+  {% for b, v, pc in d.by_branch %}<tr><td>{{ b }}</td><td class="num">{{ n3(v) }}</td><td class="num">{{ pc if pc is not none else '' }}</td></tr>{% else %}<tr><td colspan="3" class="muted">{{ T('Nothing recorded yet.', 'لسه مفيش حاجة متسجّلة.') }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if 'quality' in secs %}{% set no.i = no.i + 1 %}
+<h2>{{ no.i }}. {{ T('Data quality and uncertainty', 'جودة البيانات وعدم اليقين') }}</h2>
+<table>
+  <tr><td>{{ T('Critical issues', 'مشاكل حرجة') }}</td><td class="num">{{ d.dq_critical|length }}</td></tr>
+  <tr><td>{{ T('Warnings', 'تنبيهات') }}</td><td class="num">{{ d.dq_warnings|length }}</td></tr>
+  {% if d.uncertainty.pct is not none %}<tr><td>{{ T('Overall uncertainty (95% confidence)', 'عدم اليقين الإجمالي (ثقة 95%)') }}</td><td class="num">± {{ '%.1f'|format(d.uncertainty.pct) }}%</td></tr>{% endif %}
+</table>
+{% if d.dq_critical or d.dq_warnings %}
+<table><tr><th>{{ T('Severity', 'الدرجة') }}</th><th>{{ T('Finding', 'الملاحظة') }}</th></tr>
+  {% for i in (d.dq_critical + d.dq_warnings)[:25] %}<tr><td>{{ T('Critical', 'حرجة') if i.severity == 'critical' else T('Warning', 'تنبيه') }}</td><td>{{ i.message }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% if d.uncertainty.sources %}
+<h3>{{ T('Uncertainty by source', 'عدم اليقين حسب المصدر') }}</h3>
+<table><tr><th>{{ T('Source', 'المصدر') }}</th><th class="num">{{ T('tCO2e', 'طن مكافئ') }}</th><th class="num">± %</th></tr>
+  {% for s in d.uncertainty.sources[:12] %}<tr><td>{{ s.activity or s.code }}</td><td class="num">{{ n3(s.tco2e) }}</td><td class="num">{{ s.pct }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% endif %}
+
+{% if 'offsets' in secs %}{% set no.i = no.i + 1 %}
+<h2>{{ no.i }}. {{ T('Offsetting and certificates', 'التعويض والشهادات') }}</h2>
+<table>
+  <tr><td>{{ T('Offset share', 'نسبة التعويض') }}</td><td class="num">{{ '%g'|format(d.offset_pct) }}%</td></tr>
+  <tr><td>{{ T('Required (Scope 1 + 2)', 'المطلوب (النطاق 1 + 2)') }}{% if d.offset_estimated %} — {{ T('estimate until the report is submitted', 'تقدير لحد ما التقرير يتقدّم') }}{% endif %}</td><td class="num">{{ n3(d.offset_required) }}</td></tr>
+  <tr><td>{{ T('Certificates bought', 'الشهادات المشتراة') }}</td><td class="num">{{ n3(d.offset_bought) }}</td></tr>
+  <tr><td>{{ T('Certificates retired', 'الشهادات الملغاة') }}</td><td class="num">{{ n3(d.offset_retired) }}</td></tr>
+  <tr><td>{{ T('Remaining', 'المتبقي') }}</td><td class="num">{{ n3(d.offset_remaining) }}</td></tr>
+  {% if d.offset_deadline %}<tr><td>{{ T('Deadline', 'آخر موعد') }}</td><td>{{ d.offset_deadline }}</td></tr>{% endif %}
+</table>
+<p class="muted">{{ T('Offsets are reported separately and never deducted from the emissions.', 'التعويض بيتعرض لوحده وعمره ما بيتخصم من الانبعاثات.') }}</p>
+{% if d.offset_buys %}
+<table><tr><th>{{ T('Project', 'المشروع') }}</th><th>{{ T('Registry reference', 'مرجع السجل') }}</th><th class="num">{{ T('tCO2e', 'طن مكافئ') }}</th><th>{{ T('Retired on', 'اتلغت في') }}</th></tr>
+  {% for o in d.offset_buys %}<tr><td>{{ o.project_name }}</td><td>{{ o.registry_reference or '' }}</td><td class="num">{{ n3(o.quantity_tco2e|float) }}</td><td>{{ o.retired_on or '' }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% endif %}
+
+{% if 'annex' in secs %}{% set no.i = no.i + 1 %}
+<h2 class="break">{{ no.i }}. {{ T('Annex: bills and entries', 'ملحق: جدول الفواتير') }}</h2>
+<table><thead><tr><th>{{ T('Branch', 'الفرع') }}</th><th>{{ T('Month', 'الشهر') }}</th><th>{{ T('Source', 'المصدر') }}</th><th class="num">{{ T('Quantity', 'الكمية') }}</th><th>{{ T('Unit', 'الوحدة') }}</th><th class="num">{{ T('Factor kg/unit', 'المعامل كجم/وحدة') }}</th><th class="num">{{ T('tCO2e', 'طن مكافئ') }}</th></tr></thead>
+  {% for b, m, s, q, u, f, v in d.annex %}<tr><td>{{ b }}</td><td>{{ m }}</td><td>{{ P(s) }}</td><td class="num">{{ '{:,.2f}'.format(q) }}</td><td>{{ u }}</td><td class="num">{{ '%g'|format(f) }}</td><td class="num">{{ n3(v) }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if mention and t.consultant_about %}
+<h2 class="break">{{ T('About the consultant', 'عن الاستشاري') }}</h2>
+<p>{% if t.consultant_logo and clogo %}<img src="{{ clogo }}" alt="" style="height: 34pt; vertical-align: middle;"> {% endif %}<b>{{ t.consultant_name }}</b></p>
+{% if t.consultant_about_text %}<p>{{ t.consultant_about_text }}</p>{% endif %}
+{% if t.consultant_reg %}<p class="muted">{{ T('Registration', 'رقم التسجيل') }}: {{ t.consultant_reg }}</p>{% endif %}
+{% endif %}
+</body></html>

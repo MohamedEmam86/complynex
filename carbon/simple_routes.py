@@ -478,7 +478,7 @@ def simple_export():
                                css_str=ST.css_string)
         data = HTML(string=html, base_url=request.url_root).write_pdf()
         kind, mime, fname = f'{"timeline" if what == "timeline" else "stage"}_pdf', 'application/pdf', base + '.pdf'
-    xid, sha, ver = ST.record_export(p['id'], kind, None if what == 'timeline' else what, data, fname, current_user,
+    xid, sha, ver, _rel = ST.record_export(p['id'], kind, None if what == 'timeline' else what, data, fname, current_user,
                                      doc['status'])
     return Response(data, mimetype=mime, headers={'Content-Disposition': f'attachment; filename={fname}',
                                                   'X-Content-SHA256': sha})
@@ -504,3 +504,259 @@ def simple_export_file(export_id):
     if not row:
         abort(404)
     return serve_uploaded_file(row['storage_path'], download_name=row['filename'], as_attachment=True)
+
+
+# ------------------------------------------------------------------ the company's report, calculations workbook, evidence pack
+def _who():
+    return ' '.join(x for x in (current_user.first_name, current_user.last_name) if x) or current_user.email
+
+
+def _file_response(data, mime, fname, sha, inline=False):
+    from flask import Response
+    disp = 'inline' if inline else 'attachment'
+    return Response(data, mimetype=mime, headers={'Content-Disposition': f'{disp}; filename={fname}',
+                                                  'X-Content-SHA256': sha or '', 'Cache-Control': 'no-store'})
+
+
+def _report_pdf(t, d, mark, version):
+    """The report as PDF bytes (WeasyPrint): mark = draft | approved | preview."""
+    from datetime import datetime
+    from weasyprint import HTML
+    from . import report as R
+    from . import stages as ST
+    words = {'ar': ('صفحة ', ' من '), 'en': ('Page ', ' of '), 'both': ('صفحة / Page ', ' / ')}[t['lang']]
+    html = render_template('carbon/simple/report_pdf.html', d=d, t=t, mark=mark, version=version,
+                           issued=ST.fmt_time(datetime.now()), logo=R.logo_uri(t),
+                           clogo=R.consultant_logo_uri() if t['consultant_on'] and t['consultant_logo'] else None,
+                           classes=R.CLASSIFICATION, unit=R.UNIT, css_str=ST.css_string, page_word=words,
+                           fmt_time=ST.fmt_time)
+    return HTML(string=html, base_url=request.url_root, url_fetcher=_data_only_fetcher()).write_pdf()
+
+
+def _data_only_fetcher():
+    """The report embeds everything as data: URIs; nothing (logo SVG included) may make the server fetch a URL."""
+    from weasyprint.urls import URLFetcher
+    return URLFetcher(allowed_protocols=('data',))
+
+
+def _template_or_404(tid):
+    from . import report as R
+    t = R.template(tid, current_app_name())
+    if tid and t['id'] != tid:
+        abort(404)
+    return t
+
+
+@bp.route('/simple/report', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_report_builder():
+    """Report template: identity (logo, names, colour), footer, consultant mention, language, sections."""
+    if not _see_all():
+        abort(403)
+    from . import report as R
+    p = _period()
+    if request.method == 'POST':
+        if not current_user.can_edit(MODULE):
+            abort(403)
+        tid = None if request.form.get('as_new') == '1' else request.form.get('template_id', type=int)
+        if tid:
+            _template_or_404(tid)
+        try:
+            vals = R.clean_template(request.form)
+            f = request.files.get('logo')
+            logo = (f.read(R.LOGO_MAX + 1), f.filename or '') if f and f.filename else None
+            tid = R.save_template(tid, vals, current_user, logo, request.form.get('remove_logo') == '1')
+            X.log(p['id'], 'report_template', current_user.id, note=vals['name'])
+            flash(_('Template saved.'), 'success')
+        except S.CarbonError as e:
+            flash(_msg(e), 'danger')
+        return redirect(url_for('carbon.simple_report_builder', period=p['id'], template=tid))
+    t = _template_or_404(request.args.get('template', type=int))
+    return render_template('carbon/simple/builder.html', t=t, templates=R.templates(), sections=R.SECTIONS,
+                           classes=R.CLASSIFICATION, can_edit=current_user.can_edit(MODULE),
+                           locked=S.workflow(p['id']).get('status') == 'approved', **_ctx(p, 'reports'))
+
+
+@bp.route('/simple/report/logo/<int:tid>')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_report_logo(tid):
+    if not _see_all():
+        abort(403)
+    from flask import send_file
+    from . import report as R
+    t = _template_or_404(tid)
+    path = R._file(t.get('logo_path'))
+    if not path:
+        abort(404)
+    resp = send_file(path, mimetype=t.get('logo_mime') or 'image/png', max_age=0)
+    resp.headers['Content-Disposition'] = 'inline; filename=logo'
+    return resp
+
+
+@bp.route('/simple/report/preview')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_report_preview():
+    """Live preview of the report with the saved template (not recorded, marked as a preview / draft)."""
+    if not _see_all():
+        abort(403)
+    from . import report as R
+    p = _period()
+    t = _template_or_404(request.args.get('template', type=int))
+    d = R.report_doc(p['id'])
+    return _file_response(_report_pdf(t, d, 'preview', None), 'application/pdf', 'preview.pdf', '', inline=True)
+
+
+@bp.route('/simple/report/download', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_report_download():
+    """The report file of record. Before approval: a draft (watermark, version). After approval: the approved copy,
+    immutable: the same template and figures always give back the stored file (same bytes, same hash)."""
+    if not _see_all():
+        abort(403)
+    import hashlib
+    from . import report as R
+    from . import stages as ST
+    p = _period()
+    db = get_db()
+    t = _template_or_404(request.form.get('template', type=int))
+    d = R.report_doc(p['id'], db)
+    status = d['workflow'].get('status') or 'preparing'
+    kind = 'report_pdf' if d['locked'] else 'report_draft_pdf'
+    key = R.content_key(t, d['figures_hash'], p['id'], status, d['shown_key'])
+
+    def stored():
+        old = ST.stored_export(p['id'], kind, key, db)
+        path = R._file(old['storage_path']) if old else None
+        if not path:
+            return None
+        with open(path, 'rb') as fh:
+            data = fh.read()
+        if hashlib.sha256(data).hexdigest() != old['sha256'].strip():
+            return None
+        X.log(p['id'], 'export_again', current_user.id, None, None, f"{old['filename']} · v{old['version']}",
+              {'export_id': old['id'], 'sha256': old['sha256']}, db)
+        return _file_response(data, 'application/pdf', old['filename'], old['sha256'])
+    if d['locked'] and (resp := stored()):
+        return resp
+    version = ST.next_version(p['id'], kind, None, db)
+    if d['locked'] and (resp := stored()):     # made by a click that held the lock just before this one
+        return resp
+    pdf = _report_pdf(t, d, 'approved' if d['locked'] else 'draft', version)
+    fname = f"carbon_report_{p['id']}_v{version}{'' if d['locked'] else '_draft'}.pdf"
+    xid, sha, ver, _rel = ST.record_export(p['id'], kind, None, pdf, fname, current_user, status, db, template_id=t['id'],
+                                           content_key=key)
+    return _file_response(pdf, 'application/pdf', fname, sha)
+
+
+def _evidence_files(entries, db):
+    """{entry id: [(filename, stored path, uploaded at)]} from the attachments and the old evidence field."""
+    ids = [e['id'] for e in entries]
+    out = {}
+    if ids:
+        for r in db.execute("""SELECT record_id, filename, file_path, uploaded_at FROM generic_attachments WHERE module = 'carbon'
+                               AND record_type = 'carbon_entry' AND record_id = ANY(%s) AND COALESCE(is_deleted, 0) = 0
+                               ORDER BY id""", (ids,)).fetchall():
+            out.setdefault(r['record_id'], []).append((r['filename'], r['file_path'], r['uploaded_at']))
+    import os
+    for e in entries:
+        if e.get('evidence_path'):
+            out.setdefault(e['id'], []).append((os.path.basename(e['evidence_path']), e['evidence_path'], None))
+    return out
+
+
+def _about(p, d, kind_label, version):
+    from datetime import datetime
+    from . import stages as ST
+    return [(('Company', 'الشركة'), current_app_name()), (('Reporting period', 'فترة التقرير'), p['label']),
+            (('File', 'الملف'), kind_label), (('Version', 'الإصدار'), version),
+            (('Status of the period', 'حالة الفترة'), ST.WF_LABEL.get(d['workflow'].get('status') or 'preparing')),
+            (('Data fingerprint (SHA-256)', 'بصمة البيانات (SHA-256)'), d['figures_hash']),
+            (('Exported at (Cairo time)', 'وقت التصدير (توقيت القاهرة)'), ST.fmt_time(datetime.now())),
+            (('Exported by', 'صدّره'), _who())]
+
+
+@bp.route('/simple/calc', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_calc():
+    """Calculations workbook with live formulas (the verifier traces any figure to its bill)."""
+    if not _see_all():
+        abort(403)
+    from flask_babel import get_locale
+    from . import calc_export as CX
+    from . import report as R
+    from . import stages as ST
+    p = _period()
+    db = get_db()
+    d = R.report_doc(p['id'], db)
+    inv = d['inv']
+    ids = sorted({e['factor_id'] for e in inv['entries'] if e.get('factor_id')})
+    factors = [dict(r) for r in db.execute("SELECT * FROM carbon_emission_factors WHERE id = ANY(%s) ORDER BY factor_code, "
+                                           "effective_from", (ids,)).fetchall()] if ids else []
+    approach = inv['cfg'].get('consolidation_approach') or 'operational_control'
+    resp = {s['id']: s.get('responsible_name') for s in X.sites_for(None, True, db)}
+    sites = [dict(s, share=S._share_for_site(s['id'], db, approach), responsible_name=resp.get(s['id'])) for s in S.sites(db)]
+    files = _evidence_files(inv['entries'], db)
+    tl = [(ST.fmt_time(i['at']), i.get('who') or '', tuple(i['label']), i.get('site') or '', i.get('note') or '')
+          for i in ST.timeline(p['id'], db)]
+    version = ST.next_version(p['id'], 'calc_xlsx', None, db)
+    extra = {'about': _about(p, d, ('Calculations workbook', 'Excel الحسابات'), version), 'factors': factors, 'sites': sites,
+             'uncertainty': d['uncertainty'], 'obligation': ST.obligation(p['id'], db), 'offset_pct': d['offset_pct'],
+             'timeline': tl, 'evidence': {e['id']: ('yes' if files.get(e['id']) else 'no') for e in inv['entries']}}
+    data = CX.workbook(inv, extra, R.source_label, rtl=str(get_locale() or 'ar')[:2] == 'ar')
+    fname = f"carbon_calculations_{p['id']}_v{version}.xlsx"
+    xid, sha, ver, _rel = ST.record_export(p['id'], 'calc_xlsx', None, data, fname, current_user,
+                                     d['workflow'].get('status') or 'preparing', db, content_key=d['figures_hash'])
+    return _file_response(data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', fname, sha)
+
+
+@bp.route('/simple/evidence', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_evidence():
+    """Evidence pack (ZIP): bill photos as branch/month/source, index.xlsx, and the report PDF (approved when there is
+    one, else the last draft)."""
+    if not _see_all():
+        abort(403)
+    import hashlib
+    import os
+    import uuid
+    from flask import current_app, send_file
+    from . import evidence as EV
+    from . import report as R
+    from . import stages as ST
+    p = _period()
+    db = get_db()
+    d = R.report_doc(p['id'], db)
+    report = None
+    # the approved report only while the period is approved, else the last draft
+    for kind in (('report_pdf',) if d['locked'] else ('report_draft_pdf',)):
+        r = db.execute("SELECT * FROM carbon_exports WHERE reporting_period_id = %s AND kind = %s ORDER BY id DESC LIMIT 1",
+                       (p['id'], kind)).fetchone()
+        path = R._file(r['storage_path']) if r else None
+        if path:
+            with open(path, 'rb') as fh:
+                data = fh.read()
+            if hashlib.sha256(data).hexdigest() == r['sha256'].strip():
+                report = (r['filename'], data)
+    version = ST.next_version(p['id'], 'evidence_zip', None, db)
+    _rel_dir, full_dir = ST.export_dir(p['id'])
+    tmp = os.path.join(full_dir, f'.evidence_{uuid.uuid4().hex}.part')
+    try:
+        EV.build(d['inv']['entries'], _evidence_files(d['inv']['entries'], db), report, current_app.root_path,
+                 R.source_label, _about(p, d, ('Evidence pack', 'حزمة الأدلة'), version), tmp)
+        fname = f"carbon_evidence_{p['id']}_v{version}.zip"
+        xid, sha, ver, rel = ST.record_export(p['id'], 'evidence_zip', None, None, fname, current_user,
+                                              d['workflow'].get('status') or 'preparing', db,
+                                              content_key=d['figures_hash'], path=tmp)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    resp = send_file(os.path.join(current_app.root_path, rel), mimetype='application/zip', as_attachment=True,
+                     download_name=fname, max_age=0)
+    resp.headers['X-Content-SHA256'] = sha
+    return resp
