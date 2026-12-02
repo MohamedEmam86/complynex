@@ -541,22 +541,52 @@ def save_initiative(data, user_id, db=None):
 
 
 # ------------------------------------------------------------------ batch 2: branch checklist, explanation, uncertainty
-def site_tasks(period_id, site_id, extra_codes=(), db=None):
+def site_tasks_context(period_id, db=None):
+    """What the branch checklist reads, loaded once for any number of branches: the period, this and the previous
+    period's entries (all, and grouped by branch), the months, and the entries that have an attached evidence file
+    (one query instead of one per entry)."""
     from . import assist as X
     db = db or get_db()
     p = period(period_id, db)
     pr = prior_period(p, db) if p else None
     cur = entries(period_id, db)
     prev = entries(pr['id'], db) if pr else []
-    for e in cur + prev:
-        e['factor_code'] = e.get('factor_code') or e.get('f_code')
+    by_cur, by_prev = {}, {}
+    for rows, by in ((cur, by_cur), (prev, by_prev)):
+        for e in rows:
+            e['factor_code'] = e.get('factor_code') or e.get('f_code')
+            by.setdefault(str(e.get('site_id') or ''), []).append(e)
+    need = [e['id'] for e in cur if A.needs_evidence(e) and not e.get('evidence_path')]
+    attached = set()
+    if need:
+        attached = {str(r['record_id']) for r in _safe_rows(db, """SELECT DISTINCT record_id FROM generic_attachments
+                    WHERE module = 'carbon' AND record_type = 'carbon_entry' AND record_id = ANY(%s)
+                    AND COALESCE(is_deleted, 0) = 0""", (need,))}
+    return {'period': p, 'cur': cur, 'prev': prev, 'by_cur': by_cur, 'by_prev': by_prev,
+            'months': X.month_list(p['start_date'], p['end_date']) if p else [], 'attached': attached, 'versions': {}}
+
+
+def _has_evidence_in(e, ctx):
+    if not A.needs_evidence(e) or e.get('evidence_path'):
+        return True
+    return str(e.get('id')) in ctx['attached']
+
+
+def site_tasks(period_id, site_id, extra_codes=(), db=None, ctx=None):
+    """ctx: site_tasks_context(period_id) when many branches are drawn at once (loaded once, not per branch)."""
+    from . import assist as X
+    db = db or get_db()
+    ctx = ctx or site_tasks_context(period_id, db)
     extra = []
     for code in extra_codes:
-        vs = factor_versions(code, db)
+        if code not in ctx['versions']:
+            ctx['versions'][code] = factor_versions(code, db)
+        vs = ctx['versions'][code]
         if vs:
             extra.append((code, vs[-1]['activity'], vs[-1]['scope']))
-    months = X.month_list(p['start_date'], p['end_date'])
-    return X.site_checklist(site_id, cur, prev, months, lambda e: has_evidence(e, db), extra), months
+    sid = str(site_id or '')
+    return X.site_checklist(site_id, ctx['by_cur'].get(sid, []), ctx['by_prev'].get(sid, []), ctx['months'],
+                            lambda e: _has_evidence_in(e, ctx), extra), ctx['months']
 
 
 def entry_detail(entry_id, db=None):

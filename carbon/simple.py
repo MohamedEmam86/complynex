@@ -285,7 +285,7 @@ def _kinds(v):
     return [k for k in (v or []) if k in KINDS]
 
 
-def expected_codes(period_id, site_ids, db=None, fmap=None):
+def expected_codes(period_id, site_ids, db=None, fmap=None, ctx=None):
     """{site id: [factor codes]} the company said the branch uses (carbon_sites.simple_kinds), each kind resolved
     like code_for: the source the site already reports for it, else the consultant's choice for the kind. A kind
     with no source yet is left out (the consultant sets the source)."""
@@ -302,10 +302,14 @@ def expected_codes(period_id, site_ids, db=None, fmap=None):
     if not any(wanted.values()):
         return {}
     fmap = fmap if fmap is not None else factors_by_code(db)
-    p = S.period(period_id, db)
-    pr = S.prior_period(p, db) if p else None
+    if ctx is None:
+        p = S.period(period_id, db)
+        pr = S.prior_period(p, db) if p else None
+        rows = S.entries(period_id, db) + (S.entries(pr['id'], db) if pr else [])
+    else:
+        rows = ctx['cur'] + ctx['prev']
     used = {}
-    for e in S.entries(period_id, db) + (S.entries(pr['id'], db) if pr else []):
+    for e in rows:
         c = e.get('factor_code') or e.get('f_code')
         if e.get('site_id') in wanted and (e.get('basis') or 'location') != 'market' and c in fmap:
             k = (e['site_id'], kind_of(fmap[c]))
@@ -330,13 +334,15 @@ def expected_codes(period_id, site_ids, db=None, fmap=None):
     return out
 
 
-def site_grid(period_id, site_id, db=None, fmap=None, site_bills=None, extra=None):
-    """extra: factor codes expected from the site's answers (None: looked up)."""
+def site_grid(period_id, site_id, db=None, fmap=None, site_bills=None, extra=None, ctx=None):
+    """extra: factor codes expected from the site's answers (None: looked up). ctx: S.site_tasks_context, shared
+    by all the branches of one page."""
     db = db or get_db()
     fmap = fmap if fmap is not None else factors_by_code(db)
+    ctx = ctx or S.site_tasks_context(period_id, db)
     if extra is None:
-        extra = expected_codes(period_id, [site_id], db, fmap).get(site_id, [])
-    checklist, months = S.site_tasks(period_id, site_id, extra_codes=extra, db=db)
+        extra = expected_codes(period_id, [site_id], db, fmap, ctx).get(site_id, [])
+    checklist, months = S.site_tasks(period_id, site_id, extra_codes=extra, db=db, ctx=ctx)
     kb = {c: kind_of(f) for c, f in fmap.items()}
     g = overlay(checklist, site_bills if site_bills is not None else bills(period_id, db, site_id=site_id), kb)
     g['months'] = months
@@ -348,11 +354,14 @@ def overview(period_id, sites, db=None):
     db = db or get_db()
     fmap = factors_by_code(db)
     allb = bills(period_id, db)
+    by_site = {}
+    for b in allb:
+        by_site.setdefault(b['site_id'], []).append(b)
+    ctx = S.site_tasks_context(period_id, db)          # entries, months and evidence: once for all the branches
     grids = []
-    extra = expected_codes(period_id, [s['id'] for s in sites], db, fmap)
+    extra = expected_codes(period_id, [s['id'] for s in sites], db, fmap, ctx)
     for s in sites:
-        grids.append((s, site_grid(period_id, s['id'], db, fmap, [b for b in allb if b['site_id'] == s['id']],
-                                   extra.get(s['id'], []))))
+        grids.append((s, site_grid(period_id, s['id'], db, fmap, by_site.get(s['id'], []), extra.get(s['id'], []), ctx)))
     ids = {s['id'] for s in sites}
     returned = [b for b in allb if b['status'] == 'returned' and b['site_id'] in ids]
     return {'grids': grids, 'progress': progress([g for _, g in grids]), 'todo': todo(grids, returned),
