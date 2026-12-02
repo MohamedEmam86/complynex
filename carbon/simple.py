@@ -273,10 +273,70 @@ def bill(bill_id, db=None):
     return dict(r) if r else None
 
 
-def site_grid(period_id, site_id, db=None, fmap=None, site_bills=None):
+MONTHLY_KINDS = ('electricity', 'fuel', 'generator', 'gas')   # a bill every month; AC is a yearly recharge
+
+
+def _kinds(v):
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            v = []
+    return [k for k in (v or []) if k in KINDS]
+
+
+def expected_codes(period_id, site_ids, db=None, fmap=None):
+    """{site id: [factor codes]} the company said the branch uses (carbon_sites.simple_kinds), each kind resolved
+    like code_for: the source the site already reports for it, else the consultant's choice for the kind. A kind
+    with no source yet is left out (the consultant sets the source)."""
+    db = db or get_db()
+    ids = [int(i) for i in site_ids if i]
+    if not ids:
+        return {}
+    try:
+        rows = _rows(db, "SELECT id, simple_kinds FROM carbon_sites WHERE id = ANY(%s)", (ids,))
+    except Exception:
+        db.rollback()
+        return {}
+    wanted = {r['id']: [k for k in _kinds(r.get('simple_kinds')) if k in MONTHLY_KINDS] for r in rows}
+    if not any(wanted.values()):
+        return {}
+    fmap = fmap if fmap is not None else factors_by_code(db)
+    p = S.period(period_id, db)
+    pr = S.prior_period(p, db) if p else None
+    used = {}
+    for e in S.entries(period_id, db) + (S.entries(pr['id'], db) if pr else []):
+        c = e.get('factor_code') or e.get('f_code')
+        if e.get('site_id') in wanted and (e.get('basis') or 'location') != 'market' and c in fmap:
+            k = (e['site_id'], kind_of(fmap[c]))
+            used.setdefault(k, {})
+            used[k][c] = used[k].get(c, 0) + 1
+    cfg = S.config(db).get('simple_sources') or {}
+    if isinstance(cfg, str):
+        try:
+            cfg = json.loads(cfg)
+        except ValueError:
+            cfg = {}
+    out = {}
+    for sid, kinds in wanted.items():
+        codes = []
+        for k in kinds:
+            hist = used.get((sid, k))
+            c = max(hist, key=hist.get) if hist else cfg.get(k)
+            if c in fmap and c not in codes:
+                codes.append(c)
+        if codes:
+            out[sid] = codes
+    return out
+
+
+def site_grid(period_id, site_id, db=None, fmap=None, site_bills=None, extra=None):
+    """extra: factor codes expected from the site's answers (None: looked up)."""
     db = db or get_db()
     fmap = fmap if fmap is not None else factors_by_code(db)
-    checklist, months = S.site_tasks(period_id, site_id, db=db)
+    if extra is None:
+        extra = expected_codes(period_id, [site_id], db, fmap).get(site_id, [])
+    checklist, months = S.site_tasks(period_id, site_id, extra_codes=extra, db=db)
     kb = {c: kind_of(f) for c, f in fmap.items()}
     g = overlay(checklist, site_bills if site_bills is not None else bills(period_id, db, site_id=site_id), kb)
     g['months'] = months
@@ -289,8 +349,10 @@ def overview(period_id, sites, db=None):
     fmap = factors_by_code(db)
     allb = bills(period_id, db)
     grids = []
+    extra = expected_codes(period_id, [s['id'] for s in sites], db, fmap)
     for s in sites:
-        grids.append((s, site_grid(period_id, s['id'], db, fmap, [b for b in allb if b['site_id'] == s['id']])))
+        grids.append((s, site_grid(period_id, s['id'], db, fmap, [b for b in allb if b['site_id'] == s['id']],
+                                   extra.get(s['id'], []))))
     ids = {s['id'] for s in sites}
     returned = [b for b in allb if b['status'] == 'returned' and b['site_id'] in ids]
     return {'grids': grids, 'progress': progress([g for _, g in grids]), 'todo': todo(grids, returned),

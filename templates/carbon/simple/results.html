@@ -1,0 +1,67 @@
+{% extends 'carbon/simple/_base.html' %}
+{#- The result in company words: one big figure, where it comes from, which branch, the comparison and the offset.
+    d = report.report_doc, kinds / branches = report.company_breakdown, compare (both periods approved) or None. -#}
+{% macro n1(v) -%}{{ '{:,.1f}'.format(v or 0) }}{%- endmacro %}
+{% macro bar(pct) -%}<div class="cs-bar-bg"><div class="cs-bar-fg cs-w-{{ ((pct or 0) / 10)|round|int * 10 }}"></div></div>{%- endmacro %}
+{% block cs_body %}
+{% set kind_names = {'electricity': _('Electricity'), 'fuel': _('Vehicle fuel'), 'generator': _('Generator diesel'),
+                     'gas': _('Natural gas'), 'ac': _('Air conditioning gas'), 'other': _('Other')} %}
+{% set total = d.totals.total_location_based %}
+<div class="cs-results">
+  <section class="cs-card cs-result-main">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+      <div>
+        <div class="cs-muted">{{ _('Your company carbon footprint for %(p)s', p=p.label) }}</div>
+        <div class="cs-result-big">{{ n1(total) }} <span>{{ _('tonnes of carbon') }}</span></div>
+        {% if d.locked %}<span class="cs-tag">{{ _('Approved figure') }}</span>
+        {% else %}<span class="cs-tag cs-tag-help">{{ _('Estimate — it may change until the report is approved') }}</span>{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('carbon.simple_board', period=p.id) }}" data-cs-download>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="cs-btn cs-btn-primary" type="submit"><i class="bi bi-file-earmark-pdf"></i> {{ _('One page for the board (PDF)') }}</button></form>
+    </div>
+    <p class="cs-muted mt-2 mb-0">{{ _('One tonne of carbon is about what a small car emits in about 8,000 km of driving.') }}
+      {% if d.progress and d.progress.total and d.progress.done < d.progress.total %}{{ _('%(n)s%% of the bills are in so far, so the figure will grow as the rest arrive.', n=(100.0 * d.progress.done / d.progress.total)|round|int) }}{% endif %}</p>
+  </section>
+
+  <section class="cs-card">
+    <div class="cs-card-title">{{ _('Where does it come from?') }}</div>
+    {% for k, t, pct in kinds %}
+    <div class="cs-result-row"><b>{{ kind_names.get(k, k) }}</b><span>{{ n1(t) }} · {{ pct if pct is not none else 0 }}%</span></div>{{ bar(pct) }}
+    {% else %}<div class="cs-muted">{{ _('No bills counted yet.') }}</div>{% endfor %}
+  </section>
+
+  <section class="cs-card">
+    <div class="cs-card-title">{{ _('Which branch?') }}</div>
+    {% for b, t, pct in branches[:10] %}
+    <div class="cs-result-row"><b>{{ b }}</b><span>{{ n1(t) }} · {{ pct if pct is not none else 0 }}%</span></div>{{ bar(pct) }}
+    {% else %}<div class="cs-muted">{{ _('No bills counted yet.') }}</div>{% endfor %}
+    {% if branches|length > 10 %}<a href="{{ url_for('carbon.simple_branches', period=p.id) }}">{{ _('All branches (%(n)s)', n=branches|length) }}</a>{% endif %}
+  </section>
+
+  <section class="cs-card">
+    <div class="cs-card-title">{{ _('Compared with the previous period') }}</div>
+    {% if compare %}
+      <div class="cs-result-row"><b>{{ compare.period.label }}</b><span>{{ n1(compare.before) }}</span></div>
+      <div class="cs-result-row"><b>{{ p.label }}</b><span>{{ n1(compare.now) }}</span></div>
+      {% if compare.pct is not none %}<div class="cs-note {{ 'cs-note-ok' if compare.pct <= 0 else 'cs-note-warn' }} mt-2">
+        {{ _('Down %(n)s%% from the previous period.', n=(-compare.pct)) if compare.pct <= 0 else _('Up %(n)s%% from the previous period.', n=compare.pct) }}</div>{% endif %}
+    {% else %}<div class="cs-muted">{{ _('The comparison shows here once this period and the one before it are both approved.') }}</div>{% endif %}
+  </section>
+
+  <section class="cs-card">
+    <div class="cs-card-title">{{ _('Offsetting what the regulator asks') }}</div>
+    <div class="cs-result-row"><b>{{ _('To offset') }}{% if d.offset_estimated %} <span class="cs-muted">({{ _('estimate') }})</span>{% endif %}</b>
+      <span>{{ n1(d.offset_required) }} {{ _('tonnes') }}</span></div>
+    <div class="cs-muted">{{ _('%(n)s%% of the footprint of your buildings, electricity and vehicles.', n=d.offset_pct|round|int) }}</div>
+    <div class="cs-result-row mt-2"><b>{{ _('Deadline') }}</b>
+      <span>{{ d.offset_deadline or _('%(n)s days from the day the report is submitted', n=offset_days) }}</span></div>
+    {% if d.locked %}
+      <div class="cs-result-row mt-2"><b>{{ _('Certificates bought') }}</b><span>{{ n1(d.offset_bought) }}</span></div>
+      <div class="cs-result-row"><b>{{ _('Certificates cancelled for you') }}</b><span>{{ n1(d.offset_retired) }}</span></div>
+      <div class="cs-result-row"><b>{{ _('Still to offset') }}</b><span>{{ n1(d.offset_remaining) }}</span></div>
+      {% for x in d.offset_buys %}<div class="cs-muted">{{ x.project_name or '' }} {{ x.registry_reference or '' }} · {{ n1(x.quantity_tco2e) }}{% if x.retired_on %} · {{ _('cancelled on %(d)s', d=x.retired_on) }}{% endif %}</div>{% endfor %}
+    {% else %}<div class="cs-muted mt-2">{{ _('Certificates are bought after the report is approved; your consultant handles it with you.') }}</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

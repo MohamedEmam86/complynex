@@ -11,6 +11,12 @@
   {% if deadline %}{% set dl = deadline|string %}<div class="cs-pill-warn">{{ _('Submission to the regulator: %(d)s', d=dl) }}</div>{% endif %}
 </div>
 
+{% if not onboarded %}
+<div class="cs-note cs-note-help cs-banner">
+  <div><b>{{ _('Start here: five quick questions') }}</b><div>{{ _('Your name, size, branches, what each branch uses and who uploads its bills. The system prepares the rest.') }}</div></div>
+  <a class="cs-btn cs-btn-primary" href="{{ url_for('carbon.simple_start', period=p.id) }}">{{ _('Start') }}</a>
+</div>
+{% endif %}
 <div class="cs-grid-3">
   <section class="cs-card">
     <div class="cs-card-title">{{ _('Bills you collected') }}</div>

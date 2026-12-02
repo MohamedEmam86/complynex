@@ -27,6 +27,8 @@ CX_INSTANCE_PROFILE (in the instance's .env):
               fit & proper, policies, declarations / conflict of interest, documents, users & administration,
               audit logs and the dashboard. The screening engine, ML / semantic models, Elasticsearch,
               list updaters, eKYC, adverse media, vessel / dual-use and content packs are never imported.
+  carbon      a lightweight instance for one company's carbon footprint (the simple company screens and the
+              consultant's carbon pages), with users & administration; the same heavy packages are never imported.
 
 Everything a profile enables is DATA in PROFILES below, expressed in the access catalogue's module and
 feature keys (access/catalog.py): the blueprints registered, the sidebar links, the access matrix and the
@@ -60,6 +62,18 @@ PROFILES = {
         # blueprints that belong to no catalogue module but serve the enabled ones
         'blueprints': ('auth', 'users', 'attachments', 'guides', 'legal', 'access', 'public_coi'),
         # never imported in this profile (an import raises ImportError, which optional callers already handle)
+        'blocked_imports': ('screening', 'ekyc', 'packs', 'aml', 'amlkyc', 'merchant_kyc', 'blacklist',
+                            'faiss', 'torch', 'torchvision', 'sentence_transformers', 'transformers',
+                            'elasticsearch', 'sklearn', 'insightface', 'onnxruntime', 'cv2', 'deepface',
+                            'mediapipe', 'paddleocr', 'easyocr'),
+        'packs': False,
+    },
+    'carbon': {
+        'label': ('Carbon footprint', 'البصمة الكربونية'),
+        # one company's carbon footprint: the simple company screens, the consultant's carbon pages, users & admin
+        'modules': ('carbon', 'admin', 'general'),
+        'features_off': ('general.operations', 'admin.limits', 'admin.client_sites', 'admin.api', 'admin.instances'),
+        'blueprints': ('auth', 'users', 'attachments', 'guides', 'legal', 'access'),
         'blocked_imports': ('screening', 'ekyc', 'packs', 'aml', 'amlkyc', 'merchant_kyc', 'blacklist',
                             'faiss', 'torch', 'torchvision', 'sentence_transformers', 'transformers',
                             'elasticsearch', 'sklearn', 'insightface', 'onnxruntime', 'cv2', 'deepface',

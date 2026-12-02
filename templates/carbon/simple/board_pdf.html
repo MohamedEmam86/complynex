@@ -1,0 +1,62 @@
+{#- One page for the board (WeasyPrint): the figure, where it comes from, top branches, comparison, offset.
+    d = report.report_doc, kinds / branches = report.company_breakdown, compare, t (template row), logo, version, issued. -#}
+{%- set ar = get_locale()|string == 'ar' -%}
+{%- set c = t.primary_color or '#0F7F74' -%}
+{%- set cname = (t.company_name_ar if ar else t.company_name_en) or t.company_name_ar or t.company_name_en or company_name -%}
+{%- macro n1(v) -%}{{ '{:,.1f}'.format(v or 0) }}{%- endmacro -%}
+{%- set kind_names = {'electricity': _('Electricity'), 'fuel': _('Vehicle fuel'), 'generator': _('Generator diesel'),
+                      'gas': _('Natural gas'), 'ac': _('Air conditioning gas'), 'other': _('Other')} -%}
+<!doctype html><html lang="{{ 'ar' if ar else 'en' }}" dir="{{ 'rtl' if ar else 'ltr' }}"><head><meta charset="utf-8">
+<title>{{ _('Carbon footprint — summary for the board') }}</title>
+<style>
+@page { size: A4; margin: 1.6cm; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.5pt; color: #12303f; line-height: 1.4; }
+.top { display: flex; align-items: center; gap: 10pt; border-bottom: 2pt solid {{ c }}; padding-bottom: 6pt; margin-bottom: 10pt; }
+.top img { height: 34pt; max-width: 100pt; }
+.top .nm { font-weight: bold; font-size: 12pt; }
+.mut { color: #5B6F78; font-size: 8pt; }
+.big { font-size: 30pt; font-weight: bold; color: {{ c }}; margin: 4pt 0; }
+.big span { font-size: 11pt; color: #12303f; font-weight: normal; }
+.tag { display: inline-block; border-radius: 8pt; padding: 1pt 8pt; font-size: 8pt; border: 1pt solid {{ c }}; color: {{ c }}; }
+.tag.est { border-color: #B26A00; color: #B26A00; }
+.cols { display: flex; gap: 14pt; margin-top: 10pt; }
+.col { flex: 1; }
+h2 { font-size: 11pt; color: {{ c }}; margin: 10pt 0 4pt; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 3pt 2pt; border-bottom: .5pt solid #DDE6E2; }
+td.n { text-align: {{ 'left' if ar else 'right' }}; white-space: nowrap; }
+.box { border: 1pt solid #C9D6D0; border-radius: 6pt; padding: 8pt; margin-top: 10pt; }
+.foot { position: fixed; bottom: -0.8cm; left: 0; right: 0; font-size: 7pt; color: #5B6F78; text-align: center; }
+</style></head><body>
+<div class="top">{% if logo %}<img src="{{ logo }}" alt="">{% endif %}
+  <div><div class="nm">{{ cname }}</div><div class="mut">{{ _('Carbon footprint — summary for the board') }} · {{ p.label }}</div></div></div>
+
+<div class="mut">{{ _('Total carbon footprint') }}</div>
+<div class="big">{{ n1(d.totals.total_location_based) }} <span>{{ _('tonnes of carbon') }}</span></div>
+{% if d.locked %}<span class="tag">{{ _('Approved figure') }}</span>{% else %}<span class="tag est">{{ _('Estimate — it may change until the report is approved') }}</span>{% endif %}
+{% if not d.locked and d.progress and d.progress.total and d.progress.done < d.progress.total %}<div class="mut">{{ _('%(n)s%% of the bills are in so far, so the figure will grow as the rest arrive.', n=(100.0 * d.progress.done / d.progress.total)|round|int) }}</div>{% endif %}
+
+<div class="cols">
+  <div class="col"><h2>{{ _('Where does it come from?') }}</h2><table>
+    {% for k, v, pct in kinds %}<tr><td>{{ kind_names.get(k, k) }}</td><td class="n">{{ n1(v) }}</td><td class="n">{{ pct if pct is not none else 0 }}%</td></tr>
+    {% else %}<tr><td class="mut">{{ _('No bills counted yet.') }}</td></tr>{% endfor %}</table></div>
+  <div class="col"><h2>{{ _('Largest branches') }}</h2><table>
+    {% for b, v, pct in branches[:6] %}<tr><td>{{ b }}</td><td class="n">{{ n1(v) }}</td><td class="n">{{ pct if pct is not none else 0 }}%</td></tr>
+    {% else %}<tr><td class="mut">{{ _('No bills counted yet.') }}</td></tr>{% endfor %}</table>
+    {% if branches|length > 6 %}<div class="mut">{{ _('and %(n)s more branches', n=branches|length - 6) }}</div>{% endif %}</div>
+</div>
+
+<div class="cols">
+  <div class="col box"><h2>{{ _('Compared with the previous period') }}</h2>
+    {% if compare %}{{ compare.period.label }}: <b>{{ n1(compare.before) }}</b> · {{ p.label }}: <b>{{ n1(compare.now) }}</b>
+      {% if compare.pct is not none %}<div>{{ _('Down %(n)s%% from the previous period.', n=(-compare.pct)) if compare.pct <= 0 else _('Up %(n)s%% from the previous period.', n=compare.pct) }}</div>{% endif %}
+    {% else %}<span class="mut">{{ _('The comparison shows here once this period and the one before it are both approved.') }}</span>{% endif %}</div>
+  <div class="col box"><h2>{{ _('Offsetting what the regulator asks') }}</h2>
+    {{ _('To offset') }}{% if d.offset_estimated %} ({{ _('estimate') }}){% endif %}: <b>{{ n1(d.offset_required) }} {{ _('tonnes') }}</b>
+    <div class="mut">{{ _('%(n)s%% of the footprint of your buildings, electricity and vehicles.', n=d.offset_pct|round|int) }}</div>
+    <div>{{ _('Deadline') }}: <b>{{ d.offset_deadline or _('%(n)s days from the day the report is submitted', n=offset_days) }}</b></div>
+    {% if d.locked %}<div>{{ _('Still to offset') }}: <b>{{ n1(d.offset_remaining) }}</b></div>{% endif %}</div>
+</div>
+
+<div class="foot">{{ _('Issued %(t)s (Cairo time) · version %(v)s', t=issued, v=version) }}</div>
+</body></html>

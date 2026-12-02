@@ -179,6 +179,22 @@ def breakdown(entries):
     return src, br
 
 
+def company_breakdown(entries):
+    """For the company screens: [(kind, t, %)] by what was used (electricity, vehicle fuel...) and [(branch, t, %)],
+    location-based figures counted in the totals."""
+    from .engine import is_reported_separately
+    kinds, br = {}, {}
+    for e in entries:
+        if is_reported_separately(e) or (e.get('basis') or 'location') == 'market':
+            continue
+        t = float(e.get('tco2e') or 0)
+        k = X.kind_of(e) or 'other'
+        kinds[k] = kinds.get(k, 0.0) + t
+        b = e.get('site_name') or '-'
+        br[b] = br.get(b, 0.0) + t
+    return pct_rows(kinds, sum(kinds.values())), pct_rows(br, sum(br.values()))
+
+
 # --------------------------------------------------------------------------- templates (database)
 def _rows(db, sql, args=()):
     return [dict(r) for r in db.execute(sql, args).fetchall()]

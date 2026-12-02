@@ -1,0 +1,79 @@
+{% extends 'carbon/simple/_base.html' %}
+{#- First-time questions: five questions, one per screen, each with "what does this answer mean?". -#}
+{% block cs_body %}
+{% set titles = {'name': _('Company name'), 'size': _('Company size'), 'branches': _('Branches'),
+                 'uses': _('What each branch uses'), 'people': _('Who is responsible in each branch')} %}
+{% set kind_names = {'electricity': _('Electricity'), 'fuel': _('Petrol / diesel for vehicles'), 'generator': _('Generator diesel'),
+                     'gas': _('Natural gas'), 'ac': _('Air conditioning'), 'unknown': _('Not sure')} %}
+{% set i = steps.index(step) %}
+<div class="cs-start">
+  <aside class="cs-card">
+    <h1 class="cs-h1">{{ _('Welcome') }}</h1>
+    <p class="cs-muted">{{ _('Five questions only, then the system prepares everything for you.') }}</p>
+    <ol class="cs-steps">
+      {% for s in steps %}<li class="{{ 'active' if s == step }} {{ 'done' if loop.index0 < i or (a.done and s != step) }}">
+        <a href="{{ url_for('carbon.simple_start', period=p.id, step=s) }}">{{ titles[s] }}</a></li>{% endfor %}
+    </ol>
+    <div class="cs-note cs-note-plain">{{ _('Need help? Your consultant is available by phone or WhatsApp.') }}</div>
+  </aside>
+
+  <section class="cs-card">
+    <div class="cs-muted mb-1">{{ _('Question %(a)s of %(b)s', a=i + 1, b=steps|length) }}</div>
+    <form method="post" action="{{ url_for('carbon.simple_start', period=p.id, step=step) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="step" value="{{ step }}">
+      <fieldset {{ 'disabled' if not can_edit }}>
+      {% if step == 'name' %}
+        <h2 class="cs-q">{{ _('What is the company called?') }}</h2>
+        <input class="form-control form-control-lg" name="name" maxlength="200" required value="{{ a.name or company_name }}" aria-label="{{ _('Company name') }}">
+        <details class="cs-why"><summary>{{ _('What does this answer mean?') }}</summary>
+          <p>{{ _('The name appears on your reports and on every file you download. You can change it later in the report page.') }}</p></details>
+      {% elif step == 'size' %}
+        {% set tm = '{:,.0f}'.format(threshold|float) %}
+        <h2 class="cs-q">{{ _('Is the issued capital or the net equity of the company more than %(t)s pounds?', t=tm) }}</h2>
+        <p class="cs-muted">{{ _('You find both figures in the last approved balance sheet. If either one is more than %(t)s, choose "More than the limit".', t=tm) }}</p>
+        <div class="cs-choices">
+          {% for k, lbl in [('above', _('More than the limit')), ('below', _('Equal to the limit or less')), ('help', _('I need help'))] %}
+          <label class="cs-choice"><input type="radio" name="size" value="{{ k }}" required {{ 'checked' if a.size == k }}> <span>{{ lbl }}</span></label>{% endfor %}
+        </div>
+        <details class="cs-why" open><summary>{{ _('What does this answer mean?') }}</summary>
+          <p>{{ _('Above the limit, the Financial Regulatory Authority asks you every year for a carbon footprint report and to offset part of it; the system walks you through both, step by step. At the limit or below, the decision does not oblige you. If you choose "I need help", the consultant reviews the balance sheet with you and decides.') }}</p></details>
+      {% elif step == 'branches' %}
+        <h2 class="cs-q">{{ _('What are your branches and offices?') }}</h2>
+        <p class="cs-muted">{{ _('One per line, head office included. Branches already added stay as they are.') }}</p>
+        <textarea class="form-control" name="branches" rows="8" placeholder="{{ _('Head office') }}&#10;{{ _('Example branch') }}"></textarea>
+        {% if sites %}<div class="mt-2"><b>{{ _('Already added (%(n)s):', n=sites|length) }}</b> <span class="cs-muted">{% for s in sites %}{{ s.name }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
+        <details class="cs-why"><summary>{{ _('What does this answer mean?') }}</summary>
+          <p>{{ _('Each place that pays its own electricity or fuel bills is a branch here. The system asks for the bills of each one month by month.') }}</p></details>
+      {% elif step == 'uses' %}
+        <h2 class="cs-q">{{ _('What does each branch use?') }}</h2>
+        <p class="cs-muted">{{ _('Tick what the branch pays bills for. If you are not sure, tick "Not sure" and the consultant will check with you.') }}</p>
+        <div class="table-responsive"><table class="table align-middle cs-uses">
+          <thead><tr><th>{{ _('Branch') }}</th>{% for k in kinds %}<th class="text-center">{{ kind_names[k] }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for s in sites %}<tr><td><b>{{ s.name }}</b><input type="hidden" name="shown_{{ s.id }}" value="1"></td>
+            {% for k in kinds %}<td class="text-center"><input class="form-check-input" type="checkbox" name="use_{{ s.id }}_{{ k }}" value="1"
+              aria-label="{{ s.name }} · {{ kind_names[k] }}" {{ 'checked' if k in s.kinds or (k == 'unknown' and s.name in (a.uses_unknown or [])) }}></td>{% endfor %}</tr>
+          {% else %}<tr><td colspan="{{ kinds|length + 1 }}" class="cs-muted">{{ _('Add the branches first.') }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        <details class="cs-why"><summary>{{ _('What does this answer mean?') }}</summary>
+          <p>{{ _('For electricity, fuel, generator and gas the branch uploads one bill a month. Air conditioning is counted once a year when the gas is recharged; the consultant asks for it.') }}</p></details>
+      {% elif step == 'people' %}
+        <h2 class="cs-q">{{ _('Who uploads the bills of each branch?') }}</h2>
+        <p class="cs-muted">{{ _('One person can follow several branches.') }} <a href="{{ url_for('carbon.simple_people', period=p.id) }}">{{ _('Who is responsible for what') }}</a></p>
+        {% for s in sites %}
+        <div class="row g-2 align-items-center mb-2"><label class="col-sm-5 fw-bold" for="pp-{{ s.id }}">{{ s.name }}</label>
+          <div class="col-sm-7"><select id="pp-{{ s.id }}" name="person_{{ s.id }}" class="form-select">
+            <option value="">{{ _('Nobody yet') }}</option>
+            {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == s.responsible_user_id }}>{{ u.name }}</option>{% endfor %}</select></div></div>
+        {% else %}<div class="cs-muted">{{ _('Add the branches first.') }}</div>{% endfor %}
+        <details class="cs-why"><summary>{{ _('What does this answer mean?') }}</summary>
+          <p>{{ _('That person sees only the branches given to him, gets the reminders and uploads their bills from the phone.') }}</p></details>
+      {% endif %}
+      </fieldset>
+      <div class="d-flex justify-content-between mt-4">
+        {% if i > 0 %}<a class="cs-btn" href="{{ url_for('carbon.simple_start', period=p.id, step=steps[i - 1]) }}">{{ _('Back') }}</a>{% else %}<span></span>{% endif %}
+        {% if can_edit %}<button class="cs-btn cs-btn-primary" type="submit">{{ _('Finish') if i + 1 == steps|length else _('Next') }}</button>{% endif %}
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

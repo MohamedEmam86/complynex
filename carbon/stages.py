@@ -63,6 +63,8 @@ EVENT_LABEL = {
     'responsible_set': ('Responsible person set', 'تحديد المسؤول'), 'export': ('File exported', 'ملف اتصدّر'),
     'export_again': ('Approved file downloaded again (same copy)', 'الملف المعتمد اتنزّل تاني (نفس النسخة)'),
     'report_template': ('Report template saved', 'قالب التقرير اتحفظ'),
+    'onboarding_help': ('The company asked the consultant on a first-time question', 'الشركة طلبت الاستشاري في سؤال من أسئلة البداية'),
+    'onboarding_done': ('First-time questions answered', 'أسئلة البداية اتجاوبت'),
     'submit': ('Sent to the consultant for review', 'اتبعت للاستشاري للمراجعة'), 'review': ('Consultant review done', 'مراجعة الاستشاري خلصت'),
     'approve': ('Approved by management', 'الإدارة اعتمدت'), 'return': ('Returned for correction', 'رجع للتصحيح'),
     'unlock': ('Approval reopened', 'الاعتماد اتفتح تاني'), 'sent_to_verifier': ('Sent to the independent verifier', 'اتبعت للمُحقِّق المستقل'),

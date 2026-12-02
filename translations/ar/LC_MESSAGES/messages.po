@@ -47990,3 +47990,253 @@ msgstr "صورة اللوجو كبيرة جداً: احفظها بحجم أصغ�
 
 msgid "the logo file is damaged or not a real image"
 msgstr "ملف اللوجو بايظ أو مش صورة حقيقية"
+
+msgid "Company size"
+msgstr "حجم الشركة"
+
+msgid "What each branch uses"
+msgstr "كل فرع بيستخدم إيه"
+
+msgid "Who is responsible in each branch"
+msgstr "مين المسؤول في كل فرع"
+
+msgid "Petrol / diesel for vehicles"
+msgstr "بنزين / سولار العربيات"
+
+msgid "Air conditioning"
+msgstr "التكييف"
+
+msgid "Five questions only, then the system prepares everything for you."
+msgstr "خمس أسئلة بس، وبعدها السيستم يجهّز لك كل حاجة."
+
+msgid "Need help? Your consultant is available by phone or WhatsApp."
+msgstr "محتاج مساعدة؟ الاستشاري موجود على التليفون أو واتساب."
+
+#, python-format
+msgid "Question %(a)s of %(b)s"
+msgstr "سؤال %(a)s من %(b)s"
+
+msgid "What is the company called?"
+msgstr "اسم الشركة إيه؟"
+
+msgid "What does this answer mean?"
+msgstr "يعني إيه الإجابة دي؟"
+
+msgid "The name appears on your reports and on every file you download. You can change it later in the report page."
+msgstr "الاسم ده هيظهر على التقارير وعلى كل ملف تنزّله. تقدر تغيّره بعدين من صفحة التقرير."
+
+#, python-format
+msgid "Is the issued capital or the net equity of the company more than %(t)s pounds?"
+msgstr "هل رأس المال المُصدر أو صافي حقوق الملكية للشركة أكتر من %(t)s جنيه؟"
+
+#, python-format
+msgid "You find both figures in the last approved balance sheet. If either one is more than %(t)s, choose \"More than the limit\"."
+msgstr "الرقمين موجودين في آخر ميزانية معتمدة. لو أي واحد فيهم أكتر من %(t)s اختار \"أكتر من الحد\"."
+
+msgid "More than the limit"
+msgstr "أكتر من الحد"
+
+msgid "Equal to the limit or less"
+msgstr "يساوي الحد أو أقل"
+
+msgid "I need help"
+msgstr "محتاج مساعدة"
+
+msgid "Above the limit, the Financial Regulatory Authority asks you every year for a carbon footprint report and to offset part of it; the system walks you through both, step by step. At the limit or below, the decision does not oblige you. If you choose \"I need help\", the consultant reviews the balance sheet with you and decides."
+msgstr "لو أكتر من الحد، الهيئة العامة للرقابة المالية بتطلب منك كل سنة تقرير بصمة كربونية وتعويض جزء منها، والسيستم هيمشّيك في الاتنين خطوة بخطوة. لو يساوي الحد أو أقل، القرار مش ملزم ليك. لو اخترت \"محتاج مساعدة\"، الاستشاري هيراجع الميزانية معاك ويحدد."
+
+msgid "What are your branches and offices?"
+msgstr "إيه هي فروعك ومكاتبك؟"
+
+msgid "One per line, head office included. Branches already added stay as they are."
+msgstr "كل فرع في سطر، ومعاهم المقر الرئيسي. الفروع المضافة قبل كده هتفضل زي ما هي."
+
+msgid "Head office"
+msgstr "المقر الرئيسي"
+
+msgid "Example branch"
+msgstr "فرع مثال"
+
+#, python-format
+msgid "Already added (%(n)s):"
+msgstr "مضاف قبل كده (%(n)s):"
+
+msgid "Each place that pays its own electricity or fuel bills is a branch here. The system asks for the bills of each one month by month."
+msgstr "أي مكان بيدفع فواتير الكهربا أو الوقود بتاعته لوحده يعتبر فرع هنا. السيستم هيطلب فواتير كل فرع شهر بشهر."
+
+msgid "What does each branch use?"
+msgstr "كل فرع بيستخدم إيه؟"
+
+msgid "Tick what the branch pays bills for. If you are not sure, tick \"Not sure\" and the consultant will check with you."
+msgstr "علّم على اللي الفرع بيدفع له فواتير. لو مش متأكد علّم على \"مش متأكد\" والاستشاري هيتأكد معاك."
+
+msgid "Add the branches first."
+msgstr "ضيف الفروع الأول."
+
+msgid "For electricity, fuel, generator and gas the branch uploads one bill a month. Air conditioning is counted once a year when the gas is recharged; the consultant asks for it."
+msgstr "للكهربا والوقود والمولد والغاز، الفرع بيرفع فاتورة واحدة كل شهر. التكييف بيتحسب مرة في السنة لما الفريون يتشحن، والاستشاري هو اللي بيطلبه."
+
+msgid "Who uploads the bills of each branch?"
+msgstr "مين بيرفع فواتير كل فرع؟"
+
+msgid "One person can follow several branches."
+msgstr "شخص واحد ممكن يتابع كذا فرع."
+
+msgid "Nobody yet"
+msgstr "لسه محدش"
+
+msgid "That person sees only the branches given to him, gets the reminders and uploads their bills from the phone."
+msgstr "الشخص ده هيشوف الفروع اللي معاه بس، وهتجيله التنبيهات، ويرفع فواتيرها من الموبايل."
+
+msgid "Finish"
+msgstr "إنهاء"
+
+msgid "Vehicle fuel"
+msgstr "وقود العربيات"
+
+msgid "Air conditioning gas"
+msgstr "غاز التكييف"
+
+#, python-format
+msgid "Your company carbon footprint for %(p)s"
+msgstr "البصمة الكربونية لشركتك عن %(p)s"
+
+msgid "Approved figure"
+msgstr "رقم معتمد"
+
+msgid "Estimate — it may change until the report is approved"
+msgstr "تقديري — ممكن يتغير لحد ما التقرير يتعتمد"
+
+msgid "One page for the board (PDF)"
+msgstr "صفحة واحدة لمجلس الإدارة (PDF)"
+
+msgid "One tonne of carbon is about what a small car emits in about 8,000 km of driving."
+msgstr "طن الكربون الواحد تقريباً اللي بتطلّعه عربية صغيرة في حوالي 8,000 كم سواقة."
+
+#, python-format
+msgid "%(n)s%% of the bills are in so far, so the figure will grow as the rest arrive."
+msgstr "%(n)s%% من الفواتير وصلت لحد دلوقتي، فالرقم هيزيد لما الباقي يوصل."
+
+msgid "Where does it come from?"
+msgstr "جاي منين؟"
+
+msgid "No bills counted yet."
+msgstr "لسه مفيش فواتير اتحسبت."
+
+msgid "Which branch?"
+msgstr "أنهي فرع؟"
+
+#, python-format
+msgid "All branches (%(n)s)"
+msgstr "كل الفروع (%(n)s)"
+
+
+
+
+
+msgid "Offsetting what the regulator asks"
+msgstr "تعويض اللي الهيئة طالباه"
+
+msgid "To offset"
+msgstr "المطلوب تعويضه"
+
+msgid "estimate"
+msgstr "تقديري"
+
+msgid "tonnes"
+msgstr "طن"
+
+#, python-format
+msgid "%(n)s%% of the footprint of your buildings, electricity and vehicles."
+msgstr "%(n)s%% من بصمة مبانيك وكهربتك وعربياتك."
+
+#, python-format
+msgid "%(n)s days from the day the report is submitted"
+msgstr "%(n)s يوم من يوم تقديم التقرير"
+
+msgid "Certificates cancelled for you"
+msgstr "الشهادات اللي اتلغت باسمك"
+
+msgid "Still to offset"
+msgstr "باقي للتعويض"
+
+#, python-format
+msgid "cancelled on %(d)s"
+msgstr "اتلغت في %(d)s"
+
+msgid "Certificates are bought after the report is approved; your consultant handles it with you."
+msgstr "الشهادات بتتشترى بعد اعتماد التقرير، والاستشاري هيخلّصها معاك."
+
+msgid "Carbon footprint — summary for the board"
+msgstr "البصمة الكربونية — ملخص لمجلس الإدارة"
+
+msgid "Total carbon footprint"
+msgstr "إجمالي البصمة الكربونية"
+
+msgid "Largest branches"
+msgstr "أكبر الفروع"
+
+#, python-format
+msgid "and %(n)s more branches"
+msgstr "و%(n)s فروع تانية"
+
+#, python-format
+msgid "Issued %(t)s (Cairo time) · version %(v)s"
+msgstr "صدر %(t)s (بتوقيت القاهرة) · إصدار %(v)s"
+
+msgid "Start here: five quick questions"
+msgstr "ابدأ من هنا: خمس أسئلة سريعة"
+
+msgid "Your name, size, branches, what each branch uses and who uploads its bills. The system prepares the rest."
+msgstr "اسمك، وحجمك، وفروعك، وكل فرع بيستخدم إيه، ومين بيرفع فواتيره. والسيستم يجهّز الباقي."
+
+msgid "The company asked your help on the first-time questions"
+msgstr "الشركة طلبت مساعدتك في أسئلة البداية"
+
+msgid "Whether the company is above the regulator limit (capital or net equity)."
+msgstr "هل الشركة فوق حد الهيئة (رأس المال أو صافي حقوق الملكية)."
+
+#, python-format
+msgid "Which bills these branches pay: %(b)s"
+msgstr "الفروع دي بتدفع أنهي فواتير: %(b)s"
+
+msgid "Open the questions and answer with them"
+msgstr "افتح الأسئلة وجاوب معاهم"
+
+msgid "Done. The system prepared your branches and the bills expected from each one."
+msgstr "تمام. السيستم جهّز فروعك والفواتير المطلوبة من كل فرع."
+
+msgid "at most 200 branches at a time"
+msgstr "أقصى حاجة 200 فرع في المرة"
+
+msgid "unknown question"
+msgstr "سؤال غير معروف"
+
+msgid "write the company name"
+msgstr "اكتب اسم الشركة"
+
+msgid "choose one answer"
+msgstr "اختار إجابة واحدة"
+
+msgid "write at least one branch"
+msgstr "اكتب فرع واحد على الأقل"
+
+msgid "unknown person"
+msgstr "شخص غير معروف"
+
+msgid "unknown stage"
+msgstr "مرحلة غير معروفة"
+
+msgid "Compared with the previous period"
+msgstr "مقارنة بالفترة اللي قبلها"
+
+#, python-format
+msgid "Down %(n)s%% from the previous period."
+msgstr "أقل %(n)s%% من الفترة اللي قبلها."
+
+#, python-format
+msgid "Up %(n)s%% from the previous period."
+msgstr "أكتر %(n)s%% من الفترة اللي قبلها."
+
+msgid "The comparison shows here once this period and the one before it are both approved."
+msgstr "المقارنة هتظهر هنا لما الفترة دي واللي قبلها يتعتمدوا الاتنين."

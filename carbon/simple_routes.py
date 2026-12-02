@@ -119,7 +119,8 @@ def simple():
         return redirect(url_for('carbon.simple', period=p['id']))
     sites = X.sites_for(current_user, True)
     ov = X.overview(p['id'], sites)
-    return render_template('carbon/simple/home.html', ov=ov, sites=sites, **_ctx(p, 'home'))
+    from . import onboarding as O
+    return render_template('carbon/simple/home.html', ov=ov, sites=sites, onboarded=O.answers()['done'], **_ctx(p, 'home'))
 
 
 @bp.route('/simple/branches')
@@ -342,8 +343,10 @@ def review_queue():
     default_code = None
     if cur:
         default_code = cur['bill'].get('factor_code') or next((c for c, f in choices if X.kind_of(f) == cur['bill']['kind']), None)
+    from . import onboarding as O
     return render_template('carbon/simple/review.html', p=p, items=items, cur=cur, choices=choices, calc=calc,
-                           counts=counts, reasons=X.RETURN_REASONS, default_code=default_code)
+                           counts=counts, reasons=X.RETURN_REASONS, default_code=default_code,
+                           onboarding_help=O.pending_help())
 
 
 def _review_back(p_id, bill_id=None):
@@ -760,3 +763,90 @@ def simple_evidence():
                      download_name=fname, max_age=0)
     resp.headers['X-Content-SHA256'] = sha
     return resp
+
+
+# ------------------------------------------------------------------ first-time questions, results, board summary
+@bp.route('/simple/start', methods=['GET', 'POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_start():
+    """Five questions, one per screen; the answers set up the branches and the bills expected from them."""
+    if not _see_all():
+        abort(403)
+    from . import onboarding as O
+    p = _period()
+    step = request.values.get('step') if request.values.get('step') in O.STEPS else O.STEPS[0]
+    if request.method == 'POST':
+        if not current_user.can_edit(MODULE):
+            abort(403)
+        try:
+            nxt = O.save(step, request.form, current_user, p['id'])
+        except S.CarbonError as e:
+            flash(_msg(e), 'danger')
+            return redirect(url_for('carbon.simple_start', period=p['id'], step=step))
+        if nxt is None:
+            flash(_('Done. The system prepared your branches and the bills expected from each one.'), 'success')
+            return redirect(url_for('carbon.simple', period=p['id']))
+        return redirect(url_for('carbon.simple_start', period=p['id'], step=nxt))
+    a = O.answers()
+    threshold = S.param('carbon.report_threshold_egp', 100000000)
+    return render_template('carbon/simple/start.html', step=step, steps=O.STEPS, a=a, sites=O.sites(),
+                           users=X.assignable_users(), kinds=O.USE_KINDS, can_edit=current_user.can_edit(MODULE),
+                           threshold=threshold, **_ctx(p, 'home'))
+
+
+def _results(p, db=None):
+    from . import accounting as A
+    from . import report as R
+    d = R.report_doc(p['id'], db)
+    kinds, branches = R.company_breakdown(d['inv']['entries'])
+    pr = S.prior_period(p, db)
+    compare = None
+    if pr and d['locked'] and A.is_locked(S.workflow(pr['id'], db)):
+        before = S.inventory(pr['id'], db)['totals']['total_location_based']
+        now = d['totals']['total_location_based']
+        compare = {'period': pr, 'before': before, 'now': now,
+                   'pct': round(100.0 * (now - before) / before, 1) if before else None}
+    return d, kinds, branches, compare
+
+
+@bp.route('/simple/results')
+@login_required
+@permission_required(MODULE, 'view')
+def simple_results():
+    """One big figure and what it means, where it comes from, which branch, and the offset the regulator asks."""
+    if not _see_all():
+        abort(403)
+    p = _period()
+    if 'period' not in request.args:
+        return redirect(url_for('carbon.simple_results', period=p['id']))
+    d, kinds, branches, compare = _results(p)
+    return render_template('carbon/simple/results.html', d=d, kinds=kinds, branches=branches, compare=compare,
+                           offset_days=S.param('carbon.offset_deadline_days', 90), **_ctx(p, 'results'))
+
+
+@bp.route('/simple/board', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_board():
+    """One-page summary for the board (PDF, recorded in the export log)."""
+    if not _see_all():
+        abort(403)
+    from datetime import datetime
+    from weasyprint import HTML
+    from . import report as R
+    from . import stages as ST
+    p = _period()
+    db = get_db()
+    d, kinds, branches, compare = _results(p, db)
+    t = R.template(None, current_app_name(), db)
+    version = ST.next_version(p['id'], 'board_pdf', None, db)
+    html = render_template('carbon/simple/board_pdf.html', d=d, kinds=kinds, branches=branches, compare=compare, t=t,
+                           logo=R.logo_uri(t), version=version, issued=ST.fmt_time(datetime.now()),
+                           offset_days=S.param('carbon.offset_deadline_days', 90), p=p)
+    pdf = HTML(string=html, base_url=request.url_root, url_fetcher=_data_only_fetcher()).write_pdf()
+    fname = f"carbon_board_summary_{p['id']}_v{version}.pdf"
+    xid, sha, ver, _rel = ST.record_export(p['id'], 'board_pdf', None, pdf, fname, current_user,
+                                           d['workflow'].get('status') or 'preparing', db, template_id=t['id'],
+                                           content_key=d['figures_hash'])
+    return _file_response(pdf, 'application/pdf', fname, sha)

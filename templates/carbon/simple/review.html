@@ -16,6 +16,12 @@
                        'no_source': _('No emission source chosen for this kind and site')} %}
 {% set tag = {'help': _('Help asked'), 'outlier': _('Unusual figure'), 'no_photo': _('Photo missing')} %}
 <div class="cs-page p-0">
+{% if onboarding_help %}
+<div class="cs-note cs-note-help mb-3"><b>{{ _('The company asked your help on the first-time questions') }}</b>
+  {% for topic, detail in onboarding_help %}<div>{{ _('Whether the company is above the regulator limit (capital or net equity).') if topic == 'size'
+    else _('Which bills these branches pay: %(b)s', b=detail) }}</div>{% endfor %}
+  <a href="{{ url_for('carbon.simple_start', period=p.id, step=onboarding_help[0][0]) }}">{{ _('Open the questions and answer with them') }}</a></div>
+{% endif %}
 <div class="cs-review">
   <section>
     <div class="cs-chips mb-2">

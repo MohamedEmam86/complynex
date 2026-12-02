@@ -379,3 +379,76 @@ def test_create_superadmin_prints_one_time_link_for_the_instance_host(link_app):
             CS.issue('staff@example.org')
     pw = CS.random_password()
     assert len(pw) >= 32 and pw != CS.random_password()
+
+
+# ------------------------------------------------------------------ carbon profile (one company's carbon footprint)
+CARBON_PROBE = r'''
+import json, logging, sys
+logging.disable(logging.CRITICAL)
+import app as appmod
+a = appmod.create_app()
+from access import registry as R
+from utils import instance_profile as P
+out = {'profile': P.name(), 'blueprints': sorted(a.blueprints),
+       'modules_loaded': sorted({m.split('.')[0] for m in sys.modules}),
+       'catalog_modules': [m.key for m in R.modules()],
+       'features': sorted(f.key for f in R.all_features())}
+with a.test_request_context('/'):
+    out['ep_enabled'] = {e: P.endpoint_enabled(e) for e in
+                         ('carbon.simple', 'carbon.simple_start', 'carbon.simple_results', 'carbon.review_queue',
+                          'screening.manual_screen', 'compliance_operations', 'dashboard', 'auth.login',
+                          'auth.set_password', 'admin.client_sites')}
+c = a.test_client()
+out['status'] = {p: c.get(p).status_code for p in ('/screening/', '/screening/manual', '/ekyc/', '/health')}
+print('JSON' + json.dumps(out))
+'''
+
+
+@pytest.fixture(scope='module')
+def carbon_instance(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp('carbon')
+    r = subprocess.run([sys.executable, '-c', CARBON_PROBE], cwd=str(tmp), env=_env(tmp, 'carbon'),
+                       capture_output=True, text=True, timeout=180)
+    line = [x for x in r.stdout.splitlines() if x.startswith('JSON')]
+    assert line, (r.stdout[-2000:], r.stderr[-4000:])
+    return json.loads(line[-1][4:])
+
+
+def test_carbon_instance_never_imports_screening_ml_or_search(carbon_instance):
+    assert carbon_instance['profile'] == 'carbon'
+    loaded = set(carbon_instance['modules_loaded'])
+    assert not loaded & set(HEAVY), sorted(loaded & set(HEAVY))
+
+
+def test_carbon_instance_registers_carbon_and_admin_only(carbon_instance):
+    from utils import instance_profile as P
+    bps = set(carbon_instance['blueprints'])
+    assert {'carbon', 'admin', 'users', 'auth', 'access'} <= bps
+    assert not bps & {'screening', 'vessels', 'aml', 'ekyc', 'merchant_kyc', 'blacklist', 'governance', 'policies',
+                      'lending', 'talent', 'academy'}
+    allowed = set(P.PROFILES['carbon']['blueprints']) | {'events', 'ops_status', 'api_admin', 'carbon', 'admin'}
+    assert bps <= allowed, sorted(bps - allowed)
+    assert set(carbon_instance['catalog_modules']) <= set(P.PROFILES['carbon']['modules'])
+    feats = set(carbon_instance['features'])
+    assert any(f.startswith('carbon.') for f in feats) and 'general.operations' not in feats
+    assert not any(f.startswith(('screening.', 'aml.', 'governance.', 'policies.')) for f in feats)
+
+
+def test_carbon_instance_serves_carbon_pages_and_refuses_the_rest(carbon_instance):
+    ep = carbon_instance['ep_enabled']
+    for e in ('carbon.simple', 'carbon.simple_start', 'carbon.simple_results', 'carbon.review_queue', 'dashboard',
+              'auth.login', 'auth.set_password'):
+        assert ep[e] is True, e
+    for e in ('screening.manual_screen', 'compliance_operations', 'admin.client_sites'):
+        assert ep[e] is False, e
+    st = carbon_instance['status']
+    assert st['/screening/'] == 404 and st['/screening/manual'] == 404 and st['/ekyc/'] == 404
+    assert st['/health'] in (200, 503)
+
+
+def test_create_instance_accepts_the_carbon_profile():
+    import ast
+    tree = ast.parse(open(os.path.join(ROOT, 'utils', 'instance_profile.py'), encoding='utf-8').read())
+    keys = [k.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'PROFILES' for t in n.targets)
+            for k in n.value.keys]
+    assert 'carbon' in keys
