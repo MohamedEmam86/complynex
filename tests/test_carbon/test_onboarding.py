@@ -60,3 +60,39 @@ def test_pending_help_follows_the_answers(monkeypatch):
     assert O.pending_help() == [('size', None), ('uses', 'North branch')]
     monkeypatch.setattr(O, 'answers', lambda db=None: {'size': 'above', 'uses_unknown': []})
     assert O.pending_help() == []
+
+
+# ------------------------------------------------------------------ people: add a person from "who is responsible"
+def test_person_email_check():
+    for ok in ('ahmed@example.com', 'a.b-c+d@mail.example.co'):
+        assert X._valid_email(ok), ok
+    for bad in ('', 'ahmed', 'ahmed@', '@example.com', 'a b@example.com', 'x@example', 'a"b@example.com', 'x' * 250 + '@e.co'):
+        assert not X._valid_email(bad), bad
+
+
+def test_person_roles_are_carbon_company_features_only():
+    from access import registry as R
+    import access.catalog  # noqa: F401  (registers the modules)
+    for role, keys in X.PERSON_ROLES.items():
+        for k in keys:
+            assert k in R.FEATURES, (role, k)
+            assert k.startswith('carbon.simple'), (role, k)
+    assert X.PERSON_ROLES['branch'] == ('carbon.simple.branch',)
+
+
+def test_add_person_refuses_bad_input_before_touching_accounts(monkeypatch):
+    import models.user as MU
+    monkeypatch.setattr(MU.User, 'get_by_email', staticmethod(lambda e: None))
+    monkeypatch.setattr(MU.User, 'create_user', staticmethod(lambda *a, **k: (_ for _ in ()).throw(AssertionError('created'))))
+    by = type('U', (), {'id': 1})()
+    for args in (('', 'X', 'a@example.com', 'branch'), ('Ali', '', 'nope', 'branch'), ('Ali', '', 'a@example.com', 'admin')):
+        with pytest.raises(CarbonError):
+            X.add_person(*args, by=by, period_id=1, db=object())
+
+
+def test_people_page_offers_add_and_link_and_the_nav_tab():
+    page = (SIMPLE / 'people.html').read_text(encoding='utf-8')
+    assert "carbon.simple_people_add" in page and "carbon.simple_people_link" in page and 'data-cs-copy' in page
+    assert "active == 'people'" in (SIMPLE / '_base.html').read_text(encoding='utf-8')
+    cat = (ROOT / 'access' / 'catalog.py').read_text(encoding='utf-8')
+    assert "'carbon.simple_people_add'" in cat and "'carbon.simple_people_link'" in cat

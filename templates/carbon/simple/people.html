@@ -8,6 +8,30 @@
       <h1 class="cs-h1">{{ _('Who is responsible for what') }}</h1>
     </div>
     <div class="cs-note cs-note-plain mb-2">{{ _('A few people can follow many branches: choose a person, then tick the branches he follows. Each branch has one responsible person.') }}</div>
+    {% if can_add %}
+    <details class="cs-card mb-2" {{ 'open' if adding }}>
+      <summary class="fw-bold"><i class="bi bi-person-plus"></i> {{ _('Add a person') }}</summary>
+      <form method="post" action="{{ url_for('carbon.simple_people_add', period=p.id) }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label" for="np-first">{{ _('First name') }}</label>
+            <input id="np-first" name="first_name" class="form-control" maxlength="100" required></div>
+          <div class="col-6"><label class="form-label" for="np-last">{{ _('Last name') }}</label>
+            <input id="np-last" name="last_name" class="form-control" maxlength="100"></div>
+          <div class="col-12"><label class="form-label" for="np-email">{{ _('E-mail (he signs in with it)') }}</label>
+            <input id="np-email" name="email" type="email" class="form-control" maxlength="254" required dir="ltr"></div>
+        </div>
+        <div class="cs-choices">
+          <label class="cs-choice"><input type="radio" name="role" value="branch" checked>
+            <span><b>{{ _('Responsible for branches') }}</b><span class="cs-muted d-block">{{ _('Sees only the branches you give him and uploads their bills from the phone.') }}</span></span></label>
+          <label class="cs-choice"><input type="radio" name="role" value="coordinator">
+            <span><b>{{ _('Company coordinator') }}</b><span class="cs-muted d-block">{{ _('Sees every branch, sends the reminders, follows the reports.') }}</span></span></label>
+        </div>
+        <button class="cs-btn cs-btn-primary" type="submit">{{ _('Make the account') }}</button>
+        <div class="cs-muted mt-1">{{ _('No password to type: you get a one-time link to send him, and he chooses his own password.') }}</div>
+      </form>
+    </details>
+    {% endif %}
     {% if nobody %}<div class="cs-red mb-2">{{ _('%(n)s branches have nobody yet', n=nobody) }}</div>{% endif %}
     {% for u in users|sort(attribute='name') %}{% if count.get(u.id) or (cur and u.id == cur.id) %}
     <a class="cs-site {{ 'active' if cur and u.id == cur.id }}" href="{{ url_for('carbon.simple_people', period=p.id, user=u.id) }}">
@@ -33,6 +57,18 @@
         <div class="cs-h1">{{ cur.name }}</div>
         <div class="cs-muted"><span data-cs-picked>{{ count.get(cur.id, 0) }}</span> / {{ sites|length }}</div>
       </div>
+      {% if link %}
+      <div class="cs-note cs-note-ok mb-3">
+        <b>{{ _('His sign-in link (works once, for %(h)s hours)', h=link_hours) }}</b>
+        <div class="cs-muted">{{ _('Copy it now and send it to him: it is not shown again. If it expires, make a new one from here.') }}</div>
+        <input id="cs-link" class="form-control my-2" dir="ltr" readonly value="{{ link }}" aria-label="{{ _('Sign-in link') }}">
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="cs-btn" data-cs-copy="cs-link" data-cs-done="{{ _('Copied') }}"><i class="bi bi-clipboard"></i> {{ _('Copy') }}</button>
+          <a class="cs-btn" target="_blank" rel="noopener noreferrer"
+             href="https://wa.me/?text={{ (_('Your carbon footprint account: open this link and choose your password:') ~ ' ' ~ link)|urlencode }}"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+        </div>
+      </div>
+      {% endif %}
       <div class="d-flex flex-wrap gap-2 mb-2">
         <input type="search" class="form-control cs-pick-search" placeholder="{{ _('Search a branch') }}" aria-label="{{ _('Search a branch') }}" data-cs-filter>
         {% if can_edit %}<button type="button" class="cs-btn" data-cs-all="1">{{ _('Tick all shown') }}</button>
@@ -50,6 +86,12 @@
       </div>
       {% if can_edit and sites %}<button class="cs-btn cs-btn-primary mt-3" type="submit">{{ _('Save') }}</button>{% endif %}
     </form>
+    {% if can_add and cur_carbon_only and not link %}
+    <form method="post" action="{{ url_for('carbon.simple_people_link', user_id=cur.id, period=p.id) }}" class="mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="cs-btn cs-btn-link" type="submit"><i class="bi bi-link-45deg"></i> {{ _('New sign-in link for him') }}</button>
+    </form>
+    {% endif %}
     {% else %}
     <div class="cs-muted">{{ _('Choose a person to see and change his branches.') }}</div>
     {% endif %}

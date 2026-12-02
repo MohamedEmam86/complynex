@@ -38,6 +38,18 @@
   });
   document.addEventListener('change', function (e) { if (e.target.matches('.cs-pick input')) { picked(); } });
 
+  // copy a sign-in link to send by WhatsApp or e-mail
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cs-copy]');
+    if (!b) { return; }
+    var box = document.getElementById(b.getAttribute('data-cs-copy'));
+    if (!box) { return; }
+    box.select();
+    var done = function () { b.textContent = b.getAttribute('data-cs-done') || b.textContent; };
+    if (navigator.clipboard) { navigator.clipboard.writeText(box.value).then(done, function () { document.execCommand('copy'); done(); }); }
+    else { document.execCommand('copy'); done(); }
+  });
+
   // one tap = one bill: block a second submit while the first is on its way
   document.addEventListener('submit', function (e) {
     var f = e.target;

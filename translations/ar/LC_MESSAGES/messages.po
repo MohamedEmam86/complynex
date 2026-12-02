@@ -48240,3 +48240,68 @@ msgstr "أكتر %(n)s%% من الفترة اللي قبلها."
 
 msgid "The comparison shows here once this period and the one before it are both approved."
 msgstr "المقارنة هتظهر هنا لما الفترة دي واللي قبلها يتعتمدوا الاتنين."
+
+msgid "Add a person"
+msgstr "إضافة شخص"
+
+msgid "E-mail (he signs in with it)"
+msgstr "الإيميل (هيدخل بيه)"
+
+msgid "Responsible for branches"
+msgstr "مسؤول فروع"
+
+msgid "Sees only the branches you give him and uploads their bills from the phone."
+msgstr "بيشوف الفروع اللي تديهاله بس، وبيرفع فواتيرها من الموبايل."
+
+msgid "Company coordinator"
+msgstr "منسق الشركة"
+
+msgid "Sees every branch, sends the reminders, follows the reports."
+msgstr "بيشوف كل الفروع، وبيبعت التذكير، وبيتابع التقارير."
+
+msgid "Make the account"
+msgstr "اعمل الحساب"
+
+msgid "No password to type: you get a one-time link to send him, and he chooses his own password."
+msgstr "مفيش باسورد تكتبه: هيطلعلك رابط يستخدم مرة واحدة تبعته له، وهو يختار الباسورد بتاعه."
+
+#, python-format
+msgid "His sign-in link (works once, for %(h)s hours)"
+msgstr "رابط الدخول بتاعه (يشتغل مرة واحدة، لمدة %(h)s ساعة)"
+
+msgid "Copy it now and send it to him: it is not shown again. If it expires, make a new one from here."
+msgstr "انسخه دلوقتي وابعته له، مش هيظهر تاني. لو انتهى اعمل رابط جديد من هنا."
+
+msgid "Your carbon footprint account: open this link and choose your password:"
+msgstr "حسابك على البصمة الكربونية: افتح الرابط ده واختار الباسورد بتاعك:"
+
+msgid "New sign-in link for him"
+msgstr "رابط دخول جديد ليه"
+
+msgid "People"
+msgstr "المسؤولين"
+
+#, python-format
+msgid "Account made for %(name)s. Send him the link below, then tick the branches he follows."
+msgstr "اتعمل حساب لـ %(name)s. ابعتله الرابط اللي تحت، وبعدين علّم على الفروع اللي هيتابعها."
+
+msgid "write the name"
+msgstr "اكتب الاسم"
+
+msgid "write a valid e-mail"
+msgstr "اكتب إيميل صحيح"
+
+msgid "choose what this person does"
+msgstr "اختار الشخص ده هيعمل إيه"
+
+msgid "this e-mail already has an account: choose the person from the list"
+msgstr "الإيميل ده عليه حساب بالفعل: اختار الشخص من القايمة"
+
+msgid "the account could not be given its access; ask the administrator"
+msgstr "الحساب ما اتدّلوش صلاحياته، كلّم الأدمن"
+
+msgid "a new link is given only to the company accounts made here"
+msgstr "الرابط الجديد بيتعمل بس لحسابات الشركة اللي اتعملت من هنا"
+
+msgid "he already signed in: ask the consultant for a new link"
+msgstr "هو دخل قبل كده: اطلب رابط جديد من الاستشاري"

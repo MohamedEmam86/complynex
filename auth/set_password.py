@@ -111,5 +111,12 @@ def set_password(token):
         db.commit()
         AuditLog.log(user.id, 'Password Set', 'Auth', None, 'Password set with a one-time link', request.remote_addr)
         flash(_('Your password has been set. Please sign in.'), 'success')
-        return redirect(url_for('auth.login'))
+        # the sign-in page that lets this user in: a restricted user (e.g. a company's carbon account) is refused by
+        # the CMS sign-in, so he goes to the workspace one
+        try:
+            from access import service as AS
+            target = {'restricted': 'access.workspace_login', 'portal': 'auth.portal_login'}.get(AS.mode_of(user), 'auth.login')
+            return redirect(url_for(target))
+        except Exception:
+            return redirect(url_for('auth.login'))
     return render_template('auth/set_password.html', invalid=False, email=user.email)

@@ -193,15 +193,72 @@ def simple_people():
         except S.CarbonError as e:
             flash(_msg(e), 'danger')
         return redirect(url_for('carbon.simple_people', period=p['id'], user=uid))
+    return _people_page(p, request.args.get('user', type=int))
+
+
+def _people_page(p, uid, link=None):
+    """link: a one-time sign-in link just made for this person: shown on this response only (never stored)."""
+    can = current_user.can_edit(MODULE)
+    users = X.assignable_users()
     sites = X.sites_for(current_user, True)
     count = {}
     for s in sites:
         if s.get('responsible_user_id'):
             count[s['responsible_user_id']] = count.get(s['responsible_user_id'], 0) + 1
-    uid = request.args.get('user', type=int)
     cur = next((u for u in users if u['id'] == uid), None)
-    return render_template('carbon/simple/people.html', users=users, count=count, cur=cur, sites=sites, can_edit=can,
-                           nobody=sum(1 for s in sites if not s.get('responsible_user_id')), **_ctx(p, 'branches'))
+    from models.user import User
+    cur_carbon_only = bool(cur) and X.carbon_only(User.get_by_id(cur['id'])) and (
+        _consultant() or X.never_signed_in(cur['id']))
+    html = render_template('carbon/simple/people.html', users=users, count=count, cur=cur, sites=sites, can_edit=can,
+                           can_add=can and _can_add_people(), adding=request.args.get('add') == '1', link=link,
+                           cur_carbon_only=cur_carbon_only, roles=X.PERSON_ROLES, link_hours=X.LINK_HOURS,
+                           nobody=sum(1 for s in sites if not s.get('responsible_user_id')), **_ctx(p, 'people'))
+    if not link:
+        return html
+    from flask import make_response
+    resp = make_response(html)
+    resp.headers['Cache-Control'] = 'no-store'      # the sign-in link is shown once, never kept by the browser
+    return resp
+
+
+def _can_add_people():
+    return current_user.is_admin() or _has('carbon.simple.manage') or _has('carbon.manage')
+
+
+@bp.route('/simple/people/add', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_people_add():
+    """A new person for the company (only the carbon screens), then his branches are ticked on the same page.
+    His one-time sign-in link is shown once, to send him by WhatsApp or e-mail."""
+    if not _see_all() or not _can_add_people():
+        abort(403)
+    p = _period()
+    f = request.form
+    try:
+        u, link = X.add_person(f.get('first_name'), f.get('last_name'), f.get('email'), f.get('role'), current_user, p['id'])
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+        return redirect(url_for('carbon.simple_people', period=p['id'], add=1))
+    flash(_('Account made for %(name)s. Send him the link below, then tick the branches he follows.',
+            name=f"{u.first_name} {u.last_name or ''}".strip()), 'success')
+    return _people_page(p, u.id, link)
+
+
+@bp.route('/simple/people/<int:user_id>/link', methods=['POST'])
+@login_required
+@permission_required(MODULE, 'view')
+def simple_people_link(user_id):
+    """A fresh one-time sign-in link (the first one expired or was lost)."""
+    if not _see_all() or not _can_add_people():
+        abort(403)
+    p = _period()
+    try:
+        u, link = X.new_link(user_id, current_user, p['id'], consultant=_consultant())
+    except S.CarbonError as e:
+        flash(_msg(e), 'danger')
+        return redirect(url_for('carbon.simple_people', period=p['id'], user=user_id))
+    return _people_page(p, u.id, link)
 
 
 # ------------------------------------------------------------------ branch officer

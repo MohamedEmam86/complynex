@@ -819,3 +819,94 @@ def assignable_users(db=None):
     db = db or get_db()
     return _rows(db, """SELECT id, COALESCE(NULLIF(trim(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email) AS name
                         FROM users WHERE COALESCE(is_active, 1) = 1 AND deleted_at IS NULL ORDER BY 2""")
+
+
+# ------------------------------------------------------------------ people: add a person from "who is responsible"
+PERSON_ROLES = {
+    # follows the branches given to him: uploads their bills from the phone, sees nothing else
+    'branch': ('carbon.simple.branch',),
+    # the company's coordinator: every branch, the reminders, the reports (and may upload too)
+    'coordinator': ('carbon.simple.view', 'carbon.simple.manage', 'carbon.simple.branch'),
+}
+LINK_HOURS = 72
+_EMAIL = None
+
+
+def _valid_email(v):
+    import re
+    global _EMAIL
+    if _EMAIL is None:
+        _EMAIL = re.compile(r'^[A-Za-z0-9._%+\-]{1,64}@([A-Za-z0-9\-]+\.)+[A-Za-z]{2,24}$')
+    return bool(v) and len(v) <= 254 and bool(_EMAIL.match(v))
+
+
+def carbon_only(user, db=None):
+    """True for an account that works only in the carbon company screens (restricted workspace, no other
+    feature): the only accounts this page may create or send a new sign-in link to."""
+    from access import service as AS
+    if user is None or (getattr(user, 'role', '') or '') != 'employee' or AS.is_unrestricted(user):
+        return False
+    acc = AS.compute(user, db=db)
+    return acc.mode == 'restricted' and bool(acc.granted) and all(k.startswith('carbon.simple') for k in acc.granted)
+
+
+def add_person(first_name, last_name, email, role, by, period_id, db=None):
+    """A new account for the company (restricted to the carbon screens) and its one-time set-password link.
+    The password is random and never shown: the person chooses his own from the link."""
+    from access import service as AS
+    from auth import set_password as SP
+    from models.user import User
+    from utils.temp_password import generate
+    db = db or get_db()
+    first_name = ' '.join((first_name or '').split())[:100]
+    last_name = ' '.join((last_name or '').split())[:100]
+    email = (email or '').strip().lower()
+    if not first_name:
+        raise S.CarbonError(S.N_('write the name'))
+    if not _valid_email(email):
+        raise S.CarbonError(S.N_('write a valid e-mail'))
+    if role not in PERSON_ROLES:
+        raise S.CarbonError(S.N_('choose what this person does'))
+    if User.get_by_email(email) or db.execute("SELECT 1 FROM users WHERE lower(email) = %s LIMIT 1", (email,)).fetchone():
+        raise S.CarbonError(S.N_('this e-mail already has an account: choose the person from the list'))
+    user = User.create_user(email, generate(), first_name, last_name, 'employee', job_title='Carbon footprint',
+                            is_active=1)
+    try:
+        AS.save(user, 'restricted', set(PERSON_ROLES[role]), actor_id=by.id, note='carbon: added from who is responsible')
+    except Exception:
+        # an account without its access is never left behind: removed (it was never used), else switched off
+        db.rollback()
+        try:
+            db.execute("DELETE FROM user_access_grants WHERE user_id = %s", (user.id,))
+            db.execute("DELETE FROM users WHERE id = %s AND last_login IS NULL", (user.id,))
+            db.commit()
+        except Exception:
+            db.rollback()
+        db.execute("UPDATE users SET is_active = 0 WHERE id = %s", (user.id,))
+        db.commit()
+        raise S.CarbonError(S.N_('the account could not be given its access; ask the administrator'))
+    user = User.get_by_id(user.id)
+    log(period_id, 'person_added', by.id, None, None, f'{first_name} {last_name}'.strip(), {'user_id': user.id, 'role': role}, db)
+    return user, SP.set_password_url(user, hours=LINK_HOURS)
+
+
+def never_signed_in(user_id, db=None):
+    db = db or get_db()
+    r = db.execute("SELECT last_login FROM users WHERE id = %s", (user_id,)).fetchone()
+    return bool(r) and r['last_login'] is None
+
+
+def new_link(user_id, by, period_id, db=None, consultant=False):
+    """A fresh one-time sign-in link for a carbon-only account whose first link expired or was lost. Once the
+    person has signed in, only an administrator or the consultant may make one (a coordinator could otherwise set
+    a colleague's password and sign in as him)."""
+    from auth import set_password as SP
+    from models.user import User
+    db = db or get_db()
+    user = User.get_by_id(user_id)
+    if not user or not user.is_active or user.id == by.id or not carbon_only(user, db):
+        raise S.CarbonError(S.N_('a new link is given only to the company accounts made here'))
+    if not consultant and not never_signed_in(user.id, db):
+        raise S.CarbonError(S.N_('he already signed in: ask the consultant for a new link'))
+    log(period_id, 'person_link', by.id, None, None, None, {'user_id': user.id}, db)
+    return user, SP.set_password_url(user, hours=LINK_HOURS)
