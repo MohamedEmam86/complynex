@@ -33,7 +33,7 @@
   <form method="post" enctype="multipart/form-data" action="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, kind=kind) }}" class="cs-phone" id="cs-upload">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> {{ _('Photograph the bill') }}
+    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> <span data-cs-file-name data-cs-empty="{{ _('Photograph the bill') }}">{{ _('Photograph the bill') }}</span>
       <input id="cs-photo" type="file" name="photo" accept="image/jpeg,image/png,application/pdf" capture="environment" required></label>
 
     <div>

@@ -885,7 +885,10 @@ def add_person(first_name, last_name, email, role, by, period_id, db=None):
         db.execute("UPDATE users SET is_active = 0 WHERE id = %s", (user.id,))
         db.commit()
         raise S.CarbonError(S.N_('the account could not be given its access; ask the administrator'))
-    user = User.get_by_id(user.id)
+    fresh = User.get_by_id(user.id)
+    if fresh is None:           # the account just made cannot be read back: nothing is handed out
+        raise S.CarbonError(S.N_('the account could not be given its access; ask the administrator'))
+    user = fresh
     log(period_id, 'person_added', by.id, None, None, f'{first_name} {last_name}'.strip(), {'user_id': user.id, 'role': role}, db)
     return user, SP.set_password_url(user, hours=LINK_HOURS)
 

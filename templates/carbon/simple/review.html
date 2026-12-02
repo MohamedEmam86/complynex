@@ -81,7 +81,8 @@
             <option value="">{{ _('Emission source') }}</option>
             {% for c, f in choices %}<option value="{{ c }}" {{ 'selected' if c == default_code }}>{{ f.activity }} — {{ f.unit }} ({{ c }})</option>{% endfor %}
           </select>
-          <div class="d-flex gap-2"><input class="form-control" name="quantity" inputmode="decimal" required placeholder="{{ _('Quantity in the source unit') }}" value="{{ b.quantity if b.quantity is not none else '' }}" aria-label="{{ _('Quantity') }}">
+          <input class="form-control" name="quantity" inputmode="decimal" required placeholder="{{ _('Quantity in the source unit') }}" value="{{ b.quantity if b.quantity is not none else '' }}" aria-label="{{ _('Quantity') }}">
+          <div class="d-flex gap-2">
             <input class="form-control" name="month_from" value="{{ b.month_from.strftime('%Y-%m') }}" aria-label="{{ _('First month') }}" pattern="\d{4}-\d{2}">
             <input class="form-control" name="month_to" value="{{ b.month_to.strftime('%Y-%m') if b.month_to else '' }}" aria-label="{{ _('Last month') }}" placeholder="{{ _('Last month') }}" pattern="\d{4}-\d{2}"></div>
           <input class="form-control" name="note" placeholder="{{ _('Note (e.g. litres from the amount at the price of the month)') }}">

@@ -4,7 +4,7 @@
 {% if not grid.rows %}
   <div class="cs-note cs-note-plain">{{ _('Nothing is expected from this branch yet. The consultant adds what it uses (electricity, fuel, generator...).') }}</div>
 {% else %}
-<div class="table-responsive">
+<div class="table-responsive d-none d-md-block">
 {% set first = (grid.months|length - 6) if grid.months|length > 6 and not request.args.get('all') else 0 %}
 {% if first %}<div class="cs-muted mb-1">{{ _('Last 6 months.') }} <a href="{{ request.path }}?{{ request.query_string.decode() }}&amp;all=1">{{ _('Show all months') }}</a></div>{% endif %}
 <table class="cs-matrix">
@@ -34,6 +34,33 @@
   </tr>{% endfor %}
   </tbody>
 </table>
+</div>
+{#- phones: no sideways scrolling; each source is a block of month chips that wrap -#}
+<div class="cs-mgrid d-md-none">
+  {% for r in grid.rows %}
+  <div class="cs-mrow">
+    <div class="cs-mrow-title">{{ m.kind_label(r.kind) }}</div>
+    <div class="cs-mchips">
+    {% for c in r.cells[first:] %}
+      {% if c.state == 'missing' and can_upload %}
+      <div class="cs-mchip cs-c-missing">
+        <a href="{{ url_for('carbon.simple_upload', period=p.id, site=site.id, kind=r.kind, month=c.month.strftime('%Y-%m')) }}"><span>{{ m.month_name(c.month) }}</span><b>+ {{ m.cell_label('missing') }}</b></a>
+        {% if r.code and r.kind %}<form method="post" action="{{ url_for('carbon.simple_no_bill', period=p.id) }}" data-confirm="{{ _('Confirm there was no bill for this month? Your name and the date are recorded.') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="site" value="{{ site.id }}">
+          <input type="hidden" name="code" value="{{ r.code }}"><input type="hidden" name="month" value="{{ c.month.strftime('%Y-%m') }}">
+          <input type="hidden" name="back" value="{{ back }}">
+          <button class="cs-btn-link" type="submit">{{ _('No bill this month') }}</button></form>{% endif %}
+      </div>
+      {% elif c.state in ('help', 'returned') and c.bill_id and can_upload %}
+      <a class="cs-mchip cs-c-{{ c.state }}" href="{{ url_for('carbon.simple_bill', bill_id=c.bill_id) }}"><span>{{ m.month_name(c.month) }}</span><b>{{ m.cell_label(c.state) }}</b></a>
+      {% else %}
+      <div class="cs-mchip cs-c-{{ c.state }}"><span>{{ m.month_name(c.month) }}</span>
+        <b>{% if c.state in ('done', 'zero') %}<i class="bi bi-check-lg"></i> {% endif %}{{ m.cell_label(c.state) }}</b></div>
+      {% endif %}
+    {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
 </div>
 <div class="cs-legend mt-2">
   <span><b class="cs-green">{{ _('Uploaded') }}</b> = {{ _('photo + figure') }}</span>

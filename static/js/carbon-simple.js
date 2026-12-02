@@ -38,6 +38,15 @@
   });
   document.addEventListener('change', function (e) { if (e.target.matches('.cs-pick input')) { picked(); } });
 
+  // show the chosen photo's name in our own words (the browser's "Choose file" is hidden)
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches('.cs-file input[type=file]')) { return; }
+    var lbl = e.target.closest('.cs-file').querySelector('[data-cs-file-name]');
+    if (!lbl) { return; }
+    var f = e.target.files && e.target.files[0];
+    lbl.textContent = f ? f.name : lbl.getAttribute('data-cs-empty');
+  });
+
   // copy a sign-in link to send by WhatsApp or e-mail
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cs-copy]');

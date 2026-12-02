@@ -71,11 +71,14 @@ def test_person_email_check():
 
 
 def test_person_roles_are_carbon_company_features_only():
-    from access import registry as R
-    import access.catalog  # noqa: F401  (registers the modules)
+    # read from the catalogue's source: the registry is filled only once the app starts, so a test run on its own
+    # would see it empty
+    cat = (ROOT / 'access' / 'catalog.py').read_text(encoding='utf-8')
+    declared = set(re.findall(r"F\('([a-z_.]+)'", cat)) | {f'{p}.{w}' for p in re.findall(r"pair\('([a-z_.]+)'", cat)
+                                                            for w in ('view', 'manage')}
     for role, keys in X.PERSON_ROLES.items():
         for k in keys:
-            assert k in R.FEATURES, (role, k)
+            assert k in declared, (role, k)
             assert k.startswith('carbon.simple'), (role, k)
     assert X.PERSON_ROLES['branch'] == ('carbon.simple.branch',)
 

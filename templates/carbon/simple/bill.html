@@ -38,7 +38,7 @@
       <div class="flex-fill"><label class="form-label small" for="cs-mt">{{ _('Until (last month on the bill)') }}</label>
         <select id="cs-mt" name="month_to" class="form-select"><option value="">-</option>{% for mo in months|reverse %}<option value="{{ mo.strftime('%Y-%m') }}" {{ 'selected' if mo == b.month_to }}>{{ m.month_name(mo) }} {{ mo.year }}</option>{% endfor %}</select></div>
     </div>
-    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> {{ _('Photograph the bill again') }}
+    <label class="cs-file" for="cs-photo"><i class="bi bi-camera"></i> <span data-cs-file-name data-cs-empty="{{ _('Photograph the bill again') }}">{{ _('Photograph the bill again') }}</span>
       <input id="cs-photo" type="file" name="photo" accept="image/jpeg,image/png,application/pdf" capture="environment"></label>
     {% if b.kind not in ('ac', 'other') %}
     <div id="cs-qty">
