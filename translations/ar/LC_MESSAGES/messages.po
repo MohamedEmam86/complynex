@@ -48395,3 +48395,24 @@ msgstr "قالب القطاع"
 
 msgid "extra columns read"
 msgstr "أعمدة إضافية اتقرت"
+
+msgid "No demonstration data for this activity."
+msgstr "مفيش بيانات توضيحية للنشاط ده."
+
+msgid "Demonstration data removed: %(c)s customers, %(t)s transactions, %(a)s alerts."
+msgstr "اتشالت البيانات التوضيحية: %(c)s عميل، %(t)s معاملة، %(a)s تنبيه."
+
+msgid "Demonstration data loaded: %(c)s customers, %(t)s transactions, %(a)s alerts (marked [DEMO])."
+msgstr "اتحملت البيانات التوضيحية: %(c)s عميل، %(t)s معاملة، %(a)s تنبيه (عليهم علامة [DEMO])."
+
+msgid "Load the demonstration customers and transactions of this activity? A previous demonstration of it is replaced; nothing else is touched."
+msgstr "تحمّل العملاء والمعاملات التوضيحية للنشاط ده؟ لو فيه بيانات توضيحية قديمة ليه هتتبدل، ومفيش أي حاجة تانية هتتلمس."
+
+msgid "Load demonstration data"
+msgstr "تحميل بيانات توضيحية"
+
+msgid "Remove the demonstration customers, transactions and alerts of this activity?"
+msgstr "تشيل العملاء والمعاملات والتنبيهات التوضيحية للنشاط ده؟"
+
+msgid "Remove demonstration data"
+msgstr "شيل البيانات التوضيحية"

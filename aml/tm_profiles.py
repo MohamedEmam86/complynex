@@ -52,6 +52,10 @@ class Profile:
     fields: list = field(default_factory=list)       # [Field]
     examples: list = field(default_factory=list)     # template example rows: dicts of core + extra columns
     pack_code: str = ''
+    # demonstration data (scripts/tm_sector_demo.py): {'customers': [{ref, name, type}],
+    # 'transactions': [{customer, days_ago, type, amount, counterparty_name?, attrs: {...}}]}
+    demo: dict = field(default_factory=dict)
+    rule_codes: tuple = ()                           # the pack's scenario codes (demo, guide)
 
 
 PROFILES = {}
@@ -147,6 +151,39 @@ def attributes(profile, row, cmap):
         if v is not None:
             out[f.key] = v
     return out
+
+
+def install_pack_rules(db, rules, pack_code, reason, user_id=None):
+    """Idempotent install of a pack's rules: each rule code once, as a PENDING version (four eyes: someone other
+    than the proposer approves it before it monitors anything)."""
+    import json
+    added = 0
+    for r in rules:
+        if db.execute("SELECT 1 FROM tm_rules WHERE rule_code = %s", (r['rule_code'],)).fetchone():
+            continue
+        db.execute("""
+            INSERT INTO tm_rules (rule_code, rule_name, rule_name_ar, rule_description, rule_category, rule_type,
+                                  threshold_value, threshold_currency, time_period_days, severity, parameters,
+                                  reference, pack_code, change_reason, is_active, status, created_by, created_at,
+                                  version)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,'PENDING',%s,NOW(),1)""",
+            (r['rule_code'], r['rule_name'], r['rule_name_ar'], r['rule_description'], r['rule_category'],
+             r['rule_type'], r['threshold_value'], r.get('threshold_currency'), r.get('time_period_days') or 1,
+             r['severity'], json.dumps(r.get('parameters') or {}), r.get('reference'), pack_code, reason, user_id))
+        added += 1
+    db.commit()
+    return {'rules_added': added, 'rules_in_pack': len(rules)}
+
+
+def installer_id():
+    """The signed-in user enabling a pack (proposer of its rules). None outside a request."""
+    try:
+        from flask_login import current_user
+        if current_user and current_user.is_authenticated:
+            return int(current_user.id)
+    except Exception:
+        pass
+    return None
 
 
 # ------------------------------------------------------------------ helpers for pack rules

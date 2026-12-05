@@ -24,9 +24,7 @@ Enabling it (Compliance Controls > Content packs):
   * offers the "Securities custody" template on Transactions > Upload: the custody columns (payout to owner,
     relationship, power of attorney, minor's account, reactivation …) are stored in transactions.attributes.
 """
-import json
-
-from aml.tm_profiles import Field, Profile, register_profile
+from aml.tm_profiles import Field, Profile, install_pack_rules, installer_id, register_profile
 from regcontrols.api import Pack, register_pack
 
 from . import rules as R
@@ -95,6 +93,53 @@ EXAMPLES = [
      'via_power_of_attorney': 'Y', 'poa_date': '2019-03-10', 'channel': 'BRANCH'},
 ]
 
+# Demonstration (scripts/tm_sector_demo.py): fictional clients; each story shows one scenario.
+DEMO = {
+    'customers': [
+        {'ref': 'C01', 'name': 'عميل حفظ تجريبي ١ — أحمد (DEMO)', 'type': 'INDIVIDUAL'},
+        {'ref': 'C02', 'name': 'عميل حفظ تجريبي ٢ — منى (DEMO)', 'type': 'INDIVIDUAL'},
+        {'ref': 'C03', 'name': 'شركة الواحة للاستثمار — تجريبي (DEMO)', 'type': 'CORPORATE'},
+        {'ref': 'C04', 'name': 'عميل حفظ تجريبي ٤ — قاصر (DEMO)', 'type': 'INDIVIDUAL'},
+        {'ref': 'C05', 'name': 'عميل حفظ تجريبي ٥ — حساب راكد (DEMO)', 'type': 'INDIVIDUAL'},
+    ],
+    'transactions': [
+        # C01: bank account changed, then dividends paid to someone else's account, to several accounts
+        {'customer': 'C01', 'days_ago': 20, 'type': 'DIVIDEND_PAYOUT', 'amount': 18000,
+         'attrs': {'payout_to_owner': 'Y', 'payout_account': 'EG-DEMO-0001'}},
+        {'customer': 'C01', 'days_ago': 6, 'type': 'DIVIDEND_PAYOUT', 'amount': 42000, 'counterparty_name': 'طرف تالت (DEMO)',
+         'attrs': {'payout_to_owner': 'N', 'payout_account': 'EG-DEMO-0002', 'beneficiary_name': 'طرف تالت (DEMO)',
+                   'bank_account_changed_date': -9}},
+        {'customer': 'C01', 'days_ago': 2, 'type': 'SALE_PROCEEDS_PAYOUT', 'amount': 95000,
+         'attrs': {'payout_to_owner': 'N', 'payout_account': 'EG-DEMO-0003', 'beneficiary_name': 'طرف رابع (DEMO)'}},
+        # C02: off-market transfer to a non-relative through an old power of attorney + third-party deposit
+        {'customer': 'C02', 'days_ago': 15, 'type': 'CASH_DEPOSIT', 'amount': 150000, 'counterparty_name': 'مودع مجهول (DEMO)',
+         'attrs': {'depositor_is_owner': 'N', 'depositor_name': 'مودع مجهول (DEMO)', 'relationship': 'NONE'}},
+        {'customer': 'C02', 'days_ago': 10, 'type': 'SECURITIES_PURCHASE', 'amount': 148000,
+         'attrs': {'isin': 'EGDEMO000001', 'quantity': 4000}},
+        {'customer': 'C02', 'days_ago': 4, 'type': 'OFF_MARKET_TRANSFER_OUT', 'amount': 160000, 'counterparty_name': 'مستلم (DEMO)',
+         'attrs': {'isin': 'EGDEMO000001', 'quantity': 4000, 'beneficiary_name': 'مستلم (DEMO)', 'relationship': 'NONE',
+                   'via_power_of_attorney': 'Y', 'poa_date': -2400}},
+        # C03: securities moved between custodians again and again; certificates deposited then sold fast
+        {'customer': 'C03', 'days_ago': 60, 'type': 'SECURITIES_TRANSFER_IN', 'amount': 500000,
+         'attrs': {'counterparty_custodian': 'أمين حفظ (أ) DEMO'}},
+        {'customer': 'C03', 'days_ago': 35, 'type': 'SECURITIES_TRANSFER_OUT', 'amount': 480000,
+         'attrs': {'counterparty_custodian': 'أمين حفظ (ب) DEMO'}},
+        {'customer': 'C03', 'days_ago': 12, 'type': 'SECURITIES_TRANSFER_IN', 'amount': 470000,
+         'attrs': {'counterparty_custodian': 'أمين حفظ (ج) DEMO'}},
+        {'customer': 'C03', 'days_ago': 9, 'type': 'CERTIFICATE_DEPOSIT', 'amount': 220000, 'attrs': {'isin': 'EGDEMO000002'}},
+        {'customer': 'C03', 'days_ago': 3, 'type': 'SECURITIES_SALE', 'amount': 230000, 'attrs': {'isin': 'EGDEMO000002'}},
+        # C04: minor's account traded without court approval
+        {'customer': 'C04', 'days_ago': 5, 'type': 'SECURITIES_SALE', 'amount': 75000,
+         'attrs': {'is_minor_account': 'Y', 'guardian_court_approval': 'N'}},
+        # C05: dormant account reactivated, then a large payout
+        {'customer': 'C05', 'days_ago': 1, 'type': 'SALE_PROCEEDS_PAYOUT', 'amount': 320000,
+         'attrs': {'reactivation_date': -4, 'payout_to_owner': 'Y', 'payout_account': 'EG-DEMO-0005'}},
+        # a normal one, nothing to see
+        {'customer': 'C04', 'days_ago': 30, 'type': 'DIVIDEND_PAYOUT', 'amount': 3000,
+         'attrs': {'payout_to_owner': 'Y', 'payout_account': 'EG-DEMO-0004'}},
+    ],
+}
+
 register_profile(Profile(
     code='custody', name_en='Securities custody', name_ar='أمناء الحفظ',
     description_en='Custody accounts: securities movements, off-market transfers, payouts and deposits, with the '
@@ -102,40 +147,15 @@ register_profile(Profile(
                    'dormant accounts).',
     description_ar='حسابات الحفظ: حركة الأوراق المالية، ونقل الملكية خارج المقصورة، والصرف والإيداع، مع خانات قرار '
                    'الهيئة 61/2017 لحماية الحسابات (الصرف لصاحب الحساب، صلة القرابة، التوكيل، القُصّر، الحسابات الراكدة).',
-    tx_types=TX_TYPES, fields=FIELDS, examples=EXAMPLES, pack_code=PACK_CODE))
-
-
-def _installer_id():
-    try:
-        from flask_login import current_user
-        if current_user and current_user.is_authenticated:
-            return int(current_user.id)
-    except Exception:
-        pass
-    return None
+    tx_types=TX_TYPES, fields=FIELDS, examples=EXAMPLES, pack_code=PACK_CODE, demo=DEMO,
+    rule_codes=tuple(R.SPECS)))
 
 
 def install(db, user_id=None):
     """Idempotent: each rule once, as a PENDING version proposed by whoever enables the pack."""
-    user_id = user_id if user_id is not None else _installer_id()
-    added = 0
-    for r in R.RULES:
-        if db.execute("SELECT 1 FROM tm_rules WHERE rule_code = %s", (r['rule_code'],)).fetchone():
-            continue
-        db.execute("""
-            INSERT INTO tm_rules (rule_code, rule_name, rule_name_ar, rule_description, rule_category, rule_type,
-                                  threshold_value, threshold_currency, time_period_days, severity, parameters,
-                                  reference, pack_code, change_reason, is_active, status, created_by, created_at,
-                                  version)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,'PENDING',%s,NOW(),1)""",
-            (r['rule_code'], r['rule_name'], r['rule_name_ar'], r['rule_description'], r['rule_category'],
-             r['rule_type'], r['threshold_value'], r.get('threshold_currency'), r.get('time_period_days') or 1,
-             r['severity'], json.dumps(r.get('parameters') or {}), r.get('reference'), PACK_CODE,
-             'Added by the custody transaction-monitoring pack: set the values for this institution, backtest and '
-             'approve before use', user_id))
-        added += 1
-    db.commit()
-    return {'rules_added': added, 'rules_in_pack': len(R.RULES)}
+    return install_pack_rules(db, R.RULES, PACK_CODE,
+                              'Added by the custody transaction-monitoring pack: set the values for this institution, '
+                              'backtest and approve before use', user_id if user_id is not None else installer_id())
 
 
 PACK = register_pack(Pack(

@@ -1609,6 +1609,33 @@ def upload_transactions():
                            selected=request.args.get('profile') or '')
 
 
+@aml_bp.route('/transactions/demo/<code>', methods=['POST'])
+@login_required
+@permission_required('aml', level='edit')
+def load_tx_demo(code):
+    """(Re)load the demonstration customers and transactions of a sector profile, or remove them."""
+    from aml import tm_demo, tm_profiles as _TP
+    prof = _TP.get(code)
+    if not prof or prof not in _TP.profiles() or not prof.demo:
+        flash(gettext('No demonstration data for this activity.'), 'warning')
+        return redirect(url_for('aml.upload_transactions'))
+    db = get_db()
+    if request.form.get('action') == 'remove':
+        r = tm_demo.remove(db, prof)
+        flash(gettext('Demonstration data removed: %(c)s customers, %(t)s transactions, %(a)s alerts.',
+                      c=r['customers'], t=r['transactions'], a=r['alerts']), 'success')
+    else:
+        r = tm_demo.load(db, prof, user_id=current_user.id)
+        flash(gettext('Demonstration data loaded: %(c)s customers, %(t)s transactions, %(a)s alerts (marked [DEMO]).',
+                      c=r['customers'], t=r['transactions'], a=r['alerts']), 'success')
+    try:
+        AuditLog.log(current_user.id, 'TM demo data', 'AML', None, f"{code}: {request.form.get('action') or 'load'}",
+                     request.remote_addr)
+    except Exception:
+        pass
+    return redirect(url_for('aml.upload_transactions', profile=code))
+
+
 @aml_bp.route('/transactions/template')
 @login_required
 @permission_required('aml', level='view')
