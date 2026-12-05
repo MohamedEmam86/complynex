@@ -48416,3 +48416,57 @@ msgstr "تشيل العملاء والمعاملات والتنبيهات الت
 
 msgid "Remove demonstration data"
 msgstr "شيل البيانات التوضيحية"
+
+msgid "Ready to screen"
+msgstr "جاهز للفحص"
+
+msgid "Not found by a test screening yet"
+msgstr "لسه الفحص التجريبي ماطلّعهوش"
+
+msgid "Not in the screened lists yet — refresh in a minute"
+msgstr "لسه مادخلش قوايم الفحص — حدّث الصفحة بعد دقيقة"
+
+msgid "Ready to screen?"
+msgstr "جاهز للفحص؟"
+
+msgid "Test screening"
+msgstr "فحص تجريبي"
+
+msgid "Checking…"
+msgstr "جاري التأكد…"
+
+msgid "Name normalised and written in English and Arabic"
+msgstr "الاسم اتوحّد واتكتب بالإنجليزي والعربي"
+
+msgid "Spelling variants and transliterations kept as aliases"
+msgstr "أشكال الكتابة والتحويل بين اللغتين اتحفظت كأسماء بديلة"
+
+msgid "Copied to the screened lists and indexed"
+msgstr "اتنسخ لقوايم الفحص واتفهرس"
+
+msgid "Found by a test screening of the name"
+msgstr "الفحص التجريبي للاسم طلّعه"
+
+msgid "Show the spellings kept"
+msgstr "اعرض أشكال الكتابة المحفوظة"
+
+msgid "names / minute"
+msgstr "اسم / دقيقة"
+
+msgid "time left"
+msgstr "الوقت الباقي"
+
+msgid "sec"
+msgstr "ث"
+
+msgid "to review so far"
+msgstr "محتاجين مراجعة لحد دلوقتي"
+
+msgid "The screening runs on the server: you can leave this page and come back, or start reviewing the hits below while it runs."
+msgstr "الفحص شغال على السيرفر: تقدر تقفل الصفحة وترجع، أو تبدأ تراجع النتايج اللي تحت وهو لسه شغال."
+
+msgid "Hits found so far — review them now"
+msgstr "النتايج اللي ظهرت لحد دلوقتي — راجعها من دلوقتي"
+
+msgid "Nothing to review yet."
+msgstr "لسه مفيش حاجة للمراجعة."

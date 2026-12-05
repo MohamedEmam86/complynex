@@ -116,14 +116,22 @@ def sync_table(cur, source_table, source_prefix, watchlist_source, now):
                 risk_level      = EXCLUDED.risk_level,
                 entity_type     = EXCLUDED.entity_type,
                 name_normalized = EXCLUDED.name_normalized,
+                aliases         = EXCLUDED.aliases,
+                date_of_birth   = EXCLUDED.date_of_birth,
+                nationality     = EXCLUDED.nationality,
                 is_active       = 1,
                 updated_at      = NOW()
-            -- only touch rows that really changed, so the hourly run does not re-index everything
+            -- only touch rows that really changed, so the hourly run does not re-index everything.
+            -- Aliases count: the spelling variants and transliterations added when a name is entered or edited
+            -- must reach the screened copy, not only the first version of it.
             WHERE (screening_watchlist.full_name, screening_watchlist.original_name, screening_watchlist.risk_level,
-                   screening_watchlist.entity_type, screening_watchlist.name_normalized, screening_watchlist.is_active)
+                   screening_watchlist.entity_type, screening_watchlist.name_normalized, screening_watchlist.is_active,
+                   screening_watchlist.aliases::text, screening_watchlist.date_of_birth::text,
+                   screening_watchlist.nationality::text)
                   IS DISTINCT FROM
                   (EXCLUDED.full_name, EXCLUDED.original_name, EXCLUDED.risk_level,
-                   EXCLUDED.entity_type, EXCLUDED.name_normalized, 1)
+                   EXCLUDED.entity_type, EXCLUDED.name_normalized, 1,
+                   EXCLUDED.aliases::text, EXCLUDED.date_of_birth::text, EXCLUDED.nationality::text)
         """, (full_name, orig_name or full_name, watchlist_source, sid,
               risk_level or 'HIGH', category or source_prefix,
               normalize_entity_type(entity_type),

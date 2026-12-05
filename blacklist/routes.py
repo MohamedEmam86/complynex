@@ -189,6 +189,9 @@ def add():
             entry_id = service.add_entry(entry_data, current_user.id)
             _sync_to_watchlist()
             flash(gettext('Blacklist entry added successfully: %(full_name)s', full_name=entry_data["full_name"]), 'success')
+            # land on the entry: its "ready to screen" panel shows the forms, variants and a test screening
+            if entry_id:
+                return redirect(url_for('blacklist.view', entry_id=entry_id))
             return redirect(url_for('blacklist.index'))
         except Exception as e:
             flash(f'Error adding entry: {str(e)}', 'danger')
@@ -572,8 +575,8 @@ def pep_add():
             if entry_id:
                 _sync_to_watchlist()
                 flash(gettext("PEP entry added successfully."), 'success')
-            else:
-                flash(gettext("Entry already exists in the list."), 'warning')
+                return redirect(url_for('blacklist.pep_view', entry_id=entry_id))
+            flash(gettext("Entry already exists in the list."), 'warning')
             return redirect(url_for('blacklist.pep_index'))
         except Exception as e:
             flash(f'Error adding entry: {str(e)}', 'error')
@@ -669,6 +672,23 @@ def pep_download_template():
         mimetype='text/csv',
         headers={"Content-disposition": "attachment; filename=pep_list_template.csv"}
     )
+
+
+@blacklist_bp.route('/readiness/<kind>/<int:entry_id>')
+@login_required
+@permission_required('screening', level='view')
+def readiness(kind, entry_id):
+    """Is this name ready to screen? Forms, variants, its screened copy and a live test screening (JSON)."""
+    from database.db import get_db
+    from screening.list_readiness import readiness as _ready
+    table = {'blacklist': 'internal_blacklist', 'pep': 'internal_pep'}.get(kind)
+    if not table:
+        return jsonify({'error': 'unknown list'}), 404
+    r = _ready(get_db(), table, entry_id, screen=request.args.get('screen', '1') != '0')
+    if r is None:
+        return jsonify({'error': 'not found'}), 404
+    r['aliases'] = r['aliases'][:40]
+    return jsonify(r)
 
 
 @blacklist_bp.route('/pep/view/<int:entry_id>')

@@ -100,7 +100,27 @@ def main():
     summary = BJ.run(store, a.job, screen, save, threads=a.threads, stop=stopped,
                      progress=lambda n: log.info(f'job {a.job}: {n} rows screened in this run'))
     log.info(f'job {a.job} finished: {summary}')
+    _notify_finished(app, store, a.job, user_id, log)
     return 0
+
+
+def _notify_finished(app, store, job_id, user_id, log):
+    """In-app notification to whoever started the job: done, with the number of rows to review."""
+    try:
+        from screening import bulk_jobs as BJ
+        p = BJ.progress_of(store, job_id)
+        if p.get('status') not in ('DONE', 'DONE_WITH_GAP'):
+            return
+        with app.app_context(), app.test_request_context():
+            from flask import url_for
+            from services.notification_service import notify
+            job = store.job(job_id) or {}
+            notify(user_id, f"Bulk screening finished: {job.get('filename') or job_id}",
+                   f"{p['finished']} / {p['total']} rows screened, {p.get('flagged') or 0} to review.",
+                   link=url_for('screening.bulk_job', job_id=job_id),
+                   category='warning' if p.get('flagged') else 'success')
+    except Exception:
+        log.warning('job %s: finish notification failed', job_id, exc_info=True)
 
 
 if __name__ == '__main__':

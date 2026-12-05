@@ -196,3 +196,28 @@ def test_bad_input_never_raises():
     s, info = MR.consolidate([None, {}, {'title': None, 'url': None}, 'x'])
     assert isinstance(s, list)
     assert MR.canonical_url(None) == ''
+
+
+def test_live_rows_after_and_speed():
+    """While a job runs the page pulls only the flagged rows it has not shown yet, and shows speed and time left."""
+    from datetime import datetime, timedelta
+    store = BJ.MemoryStore()
+    jid = _job(store, 30)
+
+    def screen(row):
+        n = int(row['name'].split()[2])
+        return {'screening_result': 'POTENTIAL_MATCH' if n % 4 == 0 else 'CLEAR', 'highest_score': 80,
+                'matches': [1], 'incomplete': False}
+
+    BJ.run(store, jid, screen, lambda row, res: 1, threads=2, batch=5)
+    allf = store.rows_for_report(jid)
+    assert allf and all((r['row_no'] - 1) % 4 == 0 for r in allf)
+    later = store.rows_for_report(jid, after=allf[0]['row_no'])
+    assert [r['row_no'] for r in later] == [r['row_no'] for r in allf[1:]]
+    # speed: 30 rows in 60 s -> 30 / minute; 30 left -> 60 s
+    j = {'started_at': datetime(2026, 12, 5, 10, 0, 0), '_done_this_run': 30}
+    rate, eta = BJ._speed(j, 30, now=datetime(2026, 12, 5, 10, 1, 0))
+    assert rate == 30.0 and eta == 60
+    assert BJ._speed({'started_at': None, '_done_this_run': 5}, 10) == (None, None)
+    p = BJ.progress_of(store, jid)
+    assert p['flagged'] == len(allf) and 'eta_seconds' in p and 'per_minute' in p

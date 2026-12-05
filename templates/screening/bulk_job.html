@@ -60,7 +60,35 @@
                 <div class="progress-bar {% if job.status == 'RUNNING' %}progress-bar-striped progress-bar-animated{% endif %}" id="bulkBar" role="progressbar" style="width: {{ prog.percent }}%;">{{ prog.percent }}%</div>
             </div>
             <div class="small text-muted mt-1" id="bulkDetail">{{ prog.finished }} / {{ prog.total }} · {{ _('screened') }} {{ prog.done }} · {{ _('failed') }} {{ prog.failed }} · {{ _('skipped') }} {{ prog.skipped }}</div>
+            {% if job.status == 'RUNNING' %}
+            <div class="d-flex flex-wrap gap-3 small mt-2" id="bulkStats"
+                 data-l-rate="{{ _('names / minute') }}" data-l-eta="{{ _('time left') }}" data-l-min="{{ _('min') }}"
+                 data-l-sec="{{ _('sec') }}" data-l-flag="{{ _('to review so far') }}">
+                <span><i class="bi bi-speedometer2"></i> <strong data-rate>—</strong> {{ _('names / minute') }}</span>
+                <span><i class="bi bi-hourglass-split"></i> {{ _('time left') }}: <strong data-eta>—</strong></span>
+                <span class="text-danger"><i class="bi bi-flag"></i> <strong data-flag>{{ prog.flagged or 0 }}</strong> {{ _('to review so far') }}</span>
+            </div>
+            <div class="small text-muted mt-1">{{ _('The screening runs on the server: you can leave this page and come back, or start reviewing the hits below while it runs.') }}</div>
+            {% endif %}
             {% if prog.stale %}<div class="alert alert-warning small mt-2 mb-0">{{ _('The background run stopped responding. Press Resume: rows already screened are kept.') }}</div>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if job.status == 'RUNNING' and not prog.stale %}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-0">
+            <div class="p-3 pb-2 d-flex align-items-center gap-2">
+                <span class="spinner-grow spinner-grow-sm text-danger" aria-hidden="true"></span>
+                <h6 class="fw-bold mb-0">{{ _('Hits found so far — review them now') }}</h6>
+            </div>
+            <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th>#</th><th>{{ _('Name') }}</th><th>{{ _('Customer reference') }}</th><th>{{ _('Result') }}</th><th>{{ _('Score') }}</th><th>{{ _('Matches') }}</th><th></th></tr></thead>
+                <tbody id="bulkLive" data-url="{{ url_for('screening.bulk_live', job_id=job.id) }}" data-open="{{ _('Open') }}"></tbody>
+            </table>
+            </div>
+            <div class="p-3 text-muted small" id="bulkLiveEmpty">{{ _('Nothing to review yet.') }}</div>
         </div>
     </div>
     {% endif %}
@@ -119,14 +147,71 @@
 (function () {
     var url = "{{ url_for('screening.bulk_upload_status', job_id=job.id) }}";
     var bar = document.getElementById('bulkBar'), det = document.getElementById('bulkDetail');
+    var stats = document.getElementById('bulkStats');
+    var live = document.getElementById('bulkLive'), liveEmpty = document.getElementById('bulkLiveEmpty');
+    var last = 0;
+    function fmtEta(s) {
+        if (s === null || s === undefined) { return '—'; }
+        var m = Math.floor(s / 60), r = s % 60;
+        return m ? (m + ' ' + stats.dataset.lMin + ' ' + r + ' ' + stats.dataset.lSec) : (r + ' ' + stats.dataset.lSec);
+    }
+    function cell(tr, text, cls) {
+        var td = document.createElement('td');
+        if (cls) { td.className = cls; }
+        td.textContent = text;
+        tr.appendChild(td);
+        return td;
+    }
+    function badgeClass(res) {
+        return res === 'CONFIRMED_HIT' || res === 'INCOMPLETE' ? 'bg-danger' :
+               res === 'POTENTIAL_MATCH' ? 'bg-warning text-dark' : res ? 'bg-info' : 'bg-secondary';
+    }
+    function pullLive() {
+        if (!live) { return; }
+        fetch(live.dataset.url + '?after=' + last, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
+            (d.rows || []).forEach(function (r) {
+                var tr = document.createElement('tr');
+                tr.className = 'cx-live-row';
+                cell(tr, r.row_no);
+                cell(tr, r.name, 'ar');
+                cell(tr, r.customer_ref);
+                var td = document.createElement('td'), b = document.createElement('span');
+                b.className = 'badge ' + badgeClass(r.result);
+                b.textContent = r.label;
+                td.appendChild(b);
+                tr.appendChild(td);
+                cell(tr, r.score);
+                cell(tr, r.matches);
+                var tdo = document.createElement('td');
+                if (r.url) {
+                    var a = document.createElement('a');
+                    a.className = 'btn btn-sm btn-outline-primary';
+                    a.href = r.url; a.target = '_blank'; a.rel = 'noopener';
+                    a.textContent = live.dataset.open;
+                    tdo.appendChild(a);
+                }
+                tr.appendChild(tdo);
+                live.insertBefore(tr, live.firstChild);
+            });
+            if (d.rows && d.rows.length && liveEmpty) { liveEmpty.hidden = true; }
+            last = d.last || last;
+        }).catch(function () { /* next tick */ });
+    }
     function tick() {
         fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
             if (bar) { bar.style.width = d.percent + '%'; bar.textContent = d.percent + '%'; }
             if (det) { det.textContent = d.finished + ' / ' + d.total; }
+            if (stats) {
+                stats.querySelector('[data-rate]').textContent = d.per_minute === null || d.per_minute === undefined ? '—' : d.per_minute;
+                stats.querySelector('[data-eta]').textContent = fmtEta(d.eta_seconds);
+                stats.querySelector('[data-flag]').textContent = d.flagged || 0;
+            }
+            pullLive();
             if (d.status !== 'RUNNING' || d.stale) { window.location.reload(); return; }
             setTimeout(tick, 3000);
         }).catch(function () { setTimeout(tick, 6000); });
     }
+    pullLive();
     setTimeout(tick, 3000);
 })();
 </script>

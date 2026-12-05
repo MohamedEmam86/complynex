@@ -2712,6 +2712,30 @@ def bulk_upload_status(job_id):
         _bulk_close(store)
 
 
+@screening_bp.route('/bulk/<job_id>/live', methods=['GET'])
+@login_required
+@permission_required('screening', level='view')
+def bulk_live(job_id):
+    """Hits, incomplete screenings and failed rows found so far (after row `after`), while the job runs: the
+    analyst starts reviewing them before the whole file is done."""
+    store = _bulk_store()
+    try:
+        _bulk_job_or_abort(store, job_id)
+        after = request.args.get('after', default=0, type=int) or 0
+        rows = store.rows_for_report(job_id, flagged_only=True, after=after)[:200]
+        out = [{'row_no': r['row_no'], 'name': r.get('name'), 'customer_ref': r.get('customer_ref') or '',
+                'status': r.get('status'), 'result': r.get('result_status') or '',
+                'label': gettext(r.get('result_status') or 'FAILED'),
+                'score': round(float(r.get('highest_score') or 0)), 'matches': r.get('match_count') or 0,
+                'error': (r.get('error') or '')[:200],
+                'url': (url_for('screening.view_result', id=r['screening_result_id'])
+                        if r.get('screening_result_id') else None)}
+               for r in rows]
+        return jsonify({'rows': out, 'last': max([after] + [r['row_no'] for r in rows])})
+    finally:
+        _bulk_close(store)
+
+
 @screening_bp.route('/bulk-results/<job_id>', methods=['GET'])
 @login_required
 @permission_required('screening')

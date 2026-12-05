@@ -1,0 +1,79 @@
+{# "Ready to screen?" panel (screening/list_readiness.py): what the system did with the name and a live test screening.
+   Include with: {% set rd_kind = 'blacklist' or 'pep' %}{% include 'blacklist/_readiness.html' %} #}
+<div class="card shadow-sm border-0 mb-4 cx-ready" id="cxReady" data-url="{{ url_for('blacklist.readiness', kind=rd_kind, entry_id=entry.id) }}"
+     data-l-yes="{{ _('Ready to screen') }}" data-l-no="{{ _('Not found by a test screening yet') }}"
+     data-l-wait="{{ _('Not in the screened lists yet — refresh in a minute') }}"
+     data-l-score="{{ _('score') }}">
+  <div class="card-header bg-light py-3 d-flex align-items-center justify-content-between gap-2">
+    <h5 class="mb-0"><i class="bi bi-shield-check text-success" aria-hidden="true"></i> {{ _('Ready to screen?') }}</h5>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-ready-run><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{ _('Test screening') }}</button>
+  </div>
+  <div class="card-body">
+    <div class="cx-ready__status mb-3" data-ready-status>
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ _('Checking…') }}
+    </div>
+    <ol class="cx-ready__steps list-unstyled mb-3">
+      <li data-step="forms"><i class="bi bi-circle" aria-hidden="true"></i> {{ _('Name normalised and written in English and Arabic') }}
+        <div class="small text-muted ms-4" data-forms></div></li>
+      <li data-step="variants"><i class="bi bi-circle" aria-hidden="true"></i> {{ _('Spelling variants and transliterations kept as aliases') }}
+        <span class="badge text-bg-light border" data-variants>0</span></li>
+      <li data-step="watchlist"><i class="bi bi-circle" aria-hidden="true"></i> {{ _('Copied to the screened lists and indexed') }}</li>
+      <li data-step="found"><i class="bi bi-circle" aria-hidden="true"></i> {{ _('Found by a test screening of the name') }}
+        <span class="small text-muted" data-found></span></li>
+    </ol>
+    <details>
+      <summary class="small">{{ _('Show the spellings kept') }}</summary>
+      <div class="d-flex flex-wrap gap-1 mt-2" data-alias-list></div>
+    </details>
+  </div>
+</div>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var box = document.getElementById('cxReady');
+  if (!box) { return; }
+  var st = box.querySelector('[data-ready-status]');
+  function mark(step, ok) {
+    var i = box.querySelector('[data-step="' + step + '"] i');
+    if (!i) { return; }
+    i.className = 'bi ' + (ok === null ? 'bi-dash-circle text-muted' : ok ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger');
+  }
+  function run(screen) {
+    st.className = 'cx-ready__status mb-3 text-muted';
+    st.textContent = '…';
+    fetch(box.dataset.url + (screen ? '' : '?screen=0'), {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) { st.textContent = '—'; return; }
+        box.querySelector('[data-forms]').textContent = [d.english, d.arabic].filter(Boolean).join('  ·  ');
+        box.querySelector('[data-variants]').textContent = d.variants;
+        mark('forms', !!(d.english || d.arabic));
+        mark('variants', d.variants > 0);
+        mark('watchlist', d.in_watchlist && d.aliases_synced);
+        mark('found', d.found === null ? null : d.found);
+        var f = box.querySelector('[data-found]');
+        f.textContent = d.found ? ('(' + box.dataset.lScore + ' ' + (d.score === null ? '—' : Math.round(d.score)) + ')') : '';
+        var list = box.querySelector('[data-alias-list]');
+        list.textContent = '';
+        (d.aliases || []).forEach(function (a) {
+          var s = document.createElement('span');
+          s.className = 'badge text-bg-light border';
+          s.textContent = a;
+          list.appendChild(s);
+        });
+        if (d.ready && d.found) {
+          st.className = 'cx-ready__status mb-3 alert alert-success py-2';
+          st.textContent = '✓ ' + box.dataset.lYes;
+        } else if (!d.in_watchlist) {
+          st.className = 'cx-ready__status mb-3 alert alert-warning py-2';
+          st.textContent = box.dataset.lWait;
+        } else {
+          st.className = 'cx-ready__status mb-3 alert alert-danger py-2';
+          st.textContent = box.dataset.lNo;
+        }
+      })
+      .catch(function () { st.textContent = '—'; });
+  }
+  box.querySelector('[data-ready-run]').addEventListener('click', function () { run(true); });
+  run(true);
+})();
+</script>

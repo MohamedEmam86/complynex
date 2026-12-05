@@ -295,7 +295,12 @@ class MemoryStore:
         with self.lock:
             r = self.rows[jid][row_no - 1]
             r['status'] = status
+            r['finished_at'] = datetime.now()
             r.update(f)
+
+    def finished_since(self, jid, ts):
+        return sum(1 for r in self.rows[jid] if r.get('finished_at') and ts and r['finished_at'] >= ts
+                   and r['status'] in ('DONE', 'FAILED', 'SKIPPED'))
 
     def heartbeat(self, jid):
         with self.lock:
@@ -311,9 +316,11 @@ class MemoryStore:
                 res[r.get('result_status')] = res.get(r.get('result_status'), 0) + 1
         return c, res
 
-    def rows_for_report(self, jid, flagged_only=True):
+    def rows_for_report(self, jid, flagged_only=True, after=0):
         out = []
         for r in self.rows[jid]:
+            if r['row_no'] <= after:
+                continue
             if not flagged_only or r['status'] == 'FAILED' or r.get('result_status') in FLAGGED:
                 out.append(dict(r))
         return out
@@ -473,6 +480,17 @@ class SqlStore:
                        jid, row_no))
             self._done()
 
+    def finished_since(self, jid, ts):
+        if not ts:
+            return 0
+        with self.lock:
+            c = self._c()
+            c.execute("""SELECT count(*) AS n FROM screening_bulk_rows WHERE job_id = %s AND finished_at >= %s
+                          AND status IN ('DONE', 'FAILED', 'SKIPPED')""", (jid, ts))
+            n = int(c.fetchone()['n'])
+            self._done()
+        return n
+
     def heartbeat(self, jid):
         with self.lock:
             c = self._c()
@@ -490,7 +508,7 @@ class SqlStore:
             self._done()
         return st, res
 
-    def rows_for_report(self, jid, flagged_only=True):
+    def rows_for_report(self, jid, flagged_only=True, after=0):
         where = ("AND (status = 'FAILED' OR result_status IN ('CONFIRMED_HIT','POTENTIAL_MATCH','LOW_MATCH','INCOMPLETE'))"
                  if flagged_only else '')
         with self.lock:
@@ -498,7 +516,8 @@ class SqlStore:
             c.execute(f"""SELECT row_no, name, entity_type, dob, nationality, national_id, customer_ref,
                                  input_warnings, status, result_status, highest_score, match_count,
                                  screening_result_id, error
-                          FROM screening_bulk_rows WHERE job_id = %s {where} ORDER BY row_no""", (jid,))
+                          FROM screening_bulk_rows WHERE job_id = %s AND row_no > %s {where} ORDER BY row_no""",
+                      (jid, int(after or 0)))
             out = [dict(r) for r in c.fetchall()]
             self._done()
         return out
@@ -605,15 +624,47 @@ def is_stale(job):
         return True
 
 
-def progress_of(store, jid):
+def _speed(j, pending, now=None):
+    """(rows per minute, seconds left) of a running job, from its start time and the rows it finished in this run.
+    None, None until there is something to measure."""
+    started = j.get('started_at')
+    done_run = j.get('_done_this_run')
+    if not started or not done_run:
+        return None, None
+    if isinstance(started, str):
+        try:
+            started = datetime.fromisoformat(started)
+        except ValueError:
+            return None, None
+    now = now or (datetime.now(started.tzinfo) if getattr(started, 'tzinfo', None) else datetime.now())
+    secs = (now - started).total_seconds()
+    if secs < 3:
+        return None, None
+    per_min = done_run / secs * 60.0
+    return round(per_min, 1), (int(pending / (per_min / 60.0)) if per_min > 0 else None)
+
+
+def progress_of(store, jid, now=None):
     j = store.job(jid) or {}
     st, res = store.counts(jid)
     total = int(j.get('total_rows') or 0)
     finished = st.get('DONE', 0) + st.get('FAILED', 0) + st.get('SKIPPED', 0)
+    pending = st.get('PENDING', 0) + st.get('RUNNING', 0)
+    flagged = sum(int(res.get(k) or 0) for k in FLAGGED) + st.get('FAILED', 0)
+    rate = eta = None
+    if j.get('status') == 'RUNNING':
+        # rows finished since this run started (a resumed run does not count the earlier ones)
+        try:
+            n_run = store.finished_since(jid, j.get('started_at'))
+        except Exception:
+            n_run = 0
+        j = dict(j, _done_this_run=n_run)
+        rate, eta = _speed(j, pending, now)
     return {'status': j.get('status'), 'total': total, 'finished': finished,
             'done': st.get('DONE', 0), 'failed': st.get('FAILED', 0), 'skipped': st.get('SKIPPED', 0),
-            'pending': st.get('PENDING', 0) + st.get('RUNNING', 0),
+            'pending': pending, 'flagged': flagged,
             'results': res, 'percent': int(100 * finished / total) if total else 0,
+            'per_minute': rate, 'eta_seconds': eta,
             'stale': j.get('status') == 'RUNNING' and is_stale(j)}
 
 
