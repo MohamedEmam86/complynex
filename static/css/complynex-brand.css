@@ -42,3 +42,26 @@
     font-weight: 500;
     letter-spacing: 0.03em;
 }
+
+/* ===================================================================== motion (calm, formal)
+   Cards and KPI tiles of a page fade up once when it opens, flash messages slide in, buttons answer a click with a
+   soft ripple (static/js/cx-motion.js). Nothing moves for users who ask their device to reduce motion. */
+@keyframes cxFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cxSlideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.main-content > .alert, .main-content .alert.alert-dismissible { animation: cxSlideIn .35s ease-out both; }
+.main-content .card { animation: cxFadeUp .45s cubic-bezier(.2,.8,.2,1) both; }
+.main-content .row > [class*="col"]:nth-child(2) > .card { animation-delay: .06s; }
+.main-content .row > [class*="col"]:nth-child(3) > .card { animation-delay: .12s; }
+.main-content .row > [class*="col"]:nth-child(4) > .card { animation-delay: .18s; }
+.main-content .row > [class*="col"]:nth-child(n+5) > .card { animation-delay: .24s; }
+.modal .card, .dropdown-menu .card { animation: none; }
+.btn .cx-rip-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.btn .cx-ripple { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45); transform: scale(0);
+                  animation: cxRipple .55s linear; pointer-events: none; }
+.btn-outline-primary .cx-ripple, .btn-outline-secondary .cx-ripple, .btn-light .cx-ripple, .btn-link .cx-ripple {
+  background: rgba(18, 62, 95, .15); }
+@keyframes cxRipple { to { transform: scale(4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .main-content > .alert, .main-content .alert.alert-dismissible, .main-content .card { animation: none !important; }
+  .btn .cx-rip-wrap { display: none; }
+}

@@ -14,6 +14,17 @@
     {% endif %}
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/1.11.1/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/fonts/quicksand/quicksand.css') }}" rel="stylesheet">
+    <script nonce="{{ csp_nonce }}">
+        /* Intro (shield draws, then the sign-in card): once per browser session, never with "reduce motion". */
+        (function () {
+            try {
+                if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+                if (sessionStorage.getItem('cxIntroSeen')) { return; }
+                sessionStorage.setItem('cxIntroSeen', '1');
+            } catch (e) { return; }
+            document.documentElement.classList.add('cx-intro');
+        })();
+    </script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -304,6 +315,38 @@
             margin-bottom: 20px;
         }
 
+        /* ---- intro: a shield is drawn, ticked, then the sign-in card rises in its place ---- */
+        .right-panel { position: relative; background: linear-gradient(135deg, #f5f9fc 0%, #e3eef6 100%); }
+        .cx-shield { position: absolute; top: 50%; left: 50%; width: 150px; height: 176px; margin: -88px 0 0 -75px;
+                     pointer-events: none; opacity: 0; z-index: 3; }
+        .cx-shield path { fill: none; stroke: #00A6B4; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+        .cx-shield .cx-tick { stroke: #123E5F; }
+        .cx-intro .cx-shield { opacity: 1; animation: cxShieldOut .5s 1.25s ease-in forwards; }
+        .cx-intro .cx-shield .cx-outline { stroke-dasharray: 600; stroke-dashoffset: 600; animation: cxDraw .9s .1s ease-out forwards; }
+        .cx-intro .cx-shield .cx-tick { stroke-dasharray: 110; stroke-dashoffset: 110; animation: cxDraw .35s .9s ease-out forwards; }
+        .cx-intro .form-card { opacity: 0; animation: cxRise .6s 1.4s cubic-bezier(.2,.8,.2,1) forwards; }
+        .cx-intro .left-panel > * { opacity: 0; animation: cxFade .6s ease-out forwards; }
+        .cx-intro .left-panel > *:nth-child(1) { animation-delay: .1s; }
+        .cx-intro .left-panel > *:nth-child(2) { animation-delay: .2s; }
+        .cx-intro .left-panel > *:nth-child(3) { animation-delay: .3s; }
+        .cx-intro .left-panel > *:nth-child(n+4) { animation-delay: .45s; }
+        .cx-intro.cx-skip .cx-shield { display: none; }
+        .cx-intro.cx-skip .form-card, .cx-intro.cx-skip .left-panel > * { animation: none; opacity: 1; }
+        @keyframes cxDraw { to { stroke-dashoffset: 0; } }
+        @keyframes cxShieldOut { to { opacity: 0; transform: scale(.7) translateY(-90px); } }
+        @keyframes cxRise { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+        @keyframes cxFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .btn-signin { position: relative; overflow: hidden; }
+        .btn-signin::after { content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+                             background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); }
+        .btn-signin:hover::after { animation: cxShine .9s ease-out; }
+        @keyframes cxShine { to { transform: translateX(120%); } }
+        @media (prefers-reduced-motion: reduce) {
+            .cx-shield { display: none; }
+            .form-card, .left-panel > * { animation: none !important; opacity: 1 !important; }
+            .btn-signin:hover::after { animation: none; }
+        }
+
         @media (max-width: 768px) {
             .login-wrapper { flex-direction: column; }
             .left-panel {
@@ -354,6 +397,10 @@
 
     <!-- RIGHT PANEL -->
     <div class="right-panel">
+        <svg class="cx-shield" viewBox="0 0 150 176" aria-hidden="true" focusable="false">
+            <path class="cx-outline" d="M75 8 L137 33 V83 C137 123 110 151 75 168 C40 151 13 123 13 83 V33 Z"/>
+            <path class="cx-tick" d="M46 88 L67 109 L106 68"/>
+        </svg>
         <div class="form-card">
 
             <!-- Language switcher -->
@@ -448,6 +495,14 @@
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/5.3.2/bootstrap.bundle.min.js') }}"></script>
 <script nonce="{{ csp_nonce }}">
+    (function () {
+        var root = document.documentElement;
+        if (!root.classList.contains('cx-intro')) { return; }
+        function skip() { root.classList.add('cx-skip'); }
+        document.addEventListener('keydown', skip, { once: true });
+        document.addEventListener('pointerdown', skip, { once: true });
+        setTimeout(function () { var e = document.getElementById('email'); if (e && !e.value) { e.focus(); } }, 2050);
+    })();
     document.getElementById('togglePassword').addEventListener('click', function () {
         const password = document.getElementById('password');
         const icon = this.querySelector('i');
