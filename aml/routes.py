@@ -1411,7 +1411,8 @@ def upload_transactions():
             'purpose_of_transaction':['purpose_of_transaction', 'Status details', 'status_details', 'purpose'],
             'remittance_information':['remittance_information', 'Retrieval Reference Number', 'rrn', 'reference'],
             # Auto-create customer fields
-            'company_name':       ['company_name', 'Company', 'company', 'Merchant name', 'merchant_name'],
+            'company_name':       ['company_name', 'Company', 'company', 'Merchant name', 'merchant_name',
+                                   'customer_name', 'Customer name'],
             'customer_type':      ['customer_type', 'Merchant type', 'merchant_type'],
         }
 
@@ -1426,6 +1427,12 @@ def upload_transactions():
         VALID_TYPES = ('CREDIT','DEBIT','TRANSFER_IN','TRANSFER_OUT',
                        'CASH_DEPOSIT','CASH_WITHDRAWAL','PAYMENT','REFUND')
         VALID_CURRENCIES = ('EGP','USD','EUR','SAR','AED')
+
+        from aml import tm_profiles as _TP
+        profile = _TP.get(request.form.get('profile'))
+        if profile and profile not in _TP.profiles():
+            profile = None
+        valid_types = VALID_TYPES + tuple(profile.tx_types) if profile else VALID_TYPES
 
         def get_col(row, field):
             """Get value from row using column aliases"""
@@ -1449,6 +1456,12 @@ def upload_transactions():
             else:
                 flash(gettext('Only CSV or XLSX files accepted'), 'danger')
                 return redirect(request.url)
+
+            # sector profile: its extra columns go to transactions.attributes
+            cmap = _TP.column_map(profile, list(rows[0].keys()) if rows else [])
+            if profile:
+                results['profile'] = profile.name_en
+                results['profile_fields'] = len(cmap)
 
             # Enforce row limit
             if len(rows) > MAX_ROWS:
@@ -1498,8 +1511,8 @@ def upload_transactions():
 
                     # ── Validate and map transaction ──────────────────────
                     tx_type_raw = get_col(row, 'transaction_type').upper()
-                    tx_type = TX_TYPE_MAP.get(tx_type_raw, tx_type_raw)
-                    if tx_type not in VALID_TYPES:
+                    tx_type = tx_type_raw if (profile and tx_type_raw in profile.tx_types) else TX_TYPE_MAP.get(tx_type_raw, tx_type_raw)
+                    if tx_type not in valid_types:
                         tx_type = 'PAYMENT'  # Default instead of skipping
 
                     try:
@@ -1531,8 +1544,9 @@ def upload_transactions():
                             transaction_reference, customer_id, transaction_date,
                             transaction_type, amount, currency,
                             counterparty_name, counterparty_account, counterparty_country,
-                            purpose_of_transaction, remittance_information, created_by
-                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                            purpose_of_transaction, remittance_information, created_by,
+                            attributes, sector_profile
+                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         RETURNING id
                     """, (
                         ref, cust['id'], tx_date, tx_type, amount, currency,
@@ -1541,7 +1555,9 @@ def upload_transactions():
                         get_col(row, 'counterparty_country') or 'Egypt',
                         get_col(row, 'purpose_of_transaction') or None,
                         get_col(row, 'remittance_information') or None,
-                        current_user.id
+                        current_user.id,
+                        json.dumps(_TP.attributes(profile, row, cmap)) if profile else '{}',
+                        profile.code if profile else None
                     ))
                     db.commit()
                     tx_row = tx_cur.fetchone()
@@ -1583,18 +1599,26 @@ def upload_transactions():
             )
             flash(summary, 'success' if results['added'] > 0 else 'warning')
             return render_template('aml/upload_transactions.html',
-                                   results=results, done=True)
+                                   results=results, done=True, profiles=_TP.profiles())
 
         except Exception as e:
             flash(f'Upload failed: {str(e)}', 'danger')
 
-    return render_template('aml/upload_transactions.html', results=None, done=False)
+    from aml import tm_profiles as _TP
+    return render_template('aml/upload_transactions.html', results=None, done=False, profiles=_TP.profiles(),
+                           selected=request.args.get('profile') or '')
 
 
 @aml_bp.route('/transactions/template')
 @login_required
 @permission_required('aml', level='view')
 def download_tx_template():
+    from aml import tm_profiles as _TP
+    prof = _TP.get(request.args.get('profile'))
+    if prof and prof in _TP.profiles():
+        return Response(_TP.template_xlsx(prof),
+                        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        headers={'Content-Disposition': f'attachment; filename=transactions_{prof.code}_template.xlsx'})
     import csv as csv_mod
     output = io.StringIO()
     writer = csv_mod.writer(output)

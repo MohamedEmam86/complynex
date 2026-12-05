@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Access packages') }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ static_v('css/access.css') }}">{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 mb-0"><i class="bi bi-boxes text-primary" aria-hidden="true"></i> {{ _('Access packages') }}</h1>
+      <p class="text-muted small mb-0">{{ _('Ready sets of modules for a type of user (for example a custodian or an insurer). Apply one on the user page, then tick any extra service by hand.') }}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.list_users') }}"><i class="bi bi-people" aria-hidden="true"></i> {{ _('Users') }}</a>
+      <a class="btn btn-sm btn-primary" href="{{ url_for('access.admin_package_new') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('New package') }}</a>
+    </div>
+  </div>
+
+  {% if packages %}
+  <div class="cx-pkgs">
+    {% for p in packages %}
+    <article class="cx-pkgcard{% if not p.is_active %} is-off{% endif %}">
+      <h2 class="cx-pkgcard__title"><i class="bi bi-box-seam" aria-hidden="true"></i> {{ p.label }}
+        {% if p.preset_code %}<span class="badge text-bg-light border">{{ _('Template') }}</span>{% endif %}
+        {% if not p.is_active %}<span class="badge text-bg-secondary">{{ _('Inactive') }}</span>{% endif %}</h2>
+      {% if p.description %}<p class="cx-pkgcard__desc">{{ p.description }}</p>{% endif %}
+      <div class="cx-pkgcard__mods">
+        {% for m in p.modules[:10] %}<span class="cx-chip">{{ m }}</span>{% endfor %}
+        {% if p.modules|length > 10 %}<span class="cx-chip">+{{ p.modules|length - 10 }}</span>{% endif %}
+      </div>
+      <div class="cx-pkgcard__foot">
+        <span class="small text-muted">{{ p.features|length }} {{ _('features') }} ·
+          {{ {'cms': _('CMS back-office'), 'portal': _('Employee portal'), 'restricted': _('Restricted workspace')}.get(p.mode, p.mode) }}</span>
+        <span class="d-flex gap-1">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('access.admin_package_edit', package_id=p.id) }}"><i class="bi bi-pencil" aria-hidden="true"></i> {{ _('Edit') }}</a>
+          <form method="post" action="{{ url_for('access.admin_package_delete', package_id=p.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="{{ _('Delete this package? Users keep the access they were given.') }}"
+                    aria-label="{{ _('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+          </form>
+        </span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert alert-light border">{{ _('No package yet.') }} <a href="{{ url_for('access.admin_package_new') }}">{{ _('Create the first package') }}</a></div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Access package') }}{% if pkg %} - {{ pkg.name_en }}{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ static_v('css/access.css') }}">{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div>
+      <a class="small text-decoration-none" href="{{ url_for('access.admin_packages') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ _('Access packages') }}</a>
+      <h1 class="h3 mb-0">{{ pkg.name_en if pkg else _('New package') }}</h1>
+      {% if pkg and pkg.preset_code %}<div class="text-muted small">{{ _('Created from a template. It is yours now: edit it freely.') }}</div>{% endif %}
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('access.admin_package_edit', package_id=pkg.id) if pkg else url_for('access.admin_package_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="cx-acc">
+      <div class="cx-pkgform">
+        <div>
+          <label class="cx-label" for="pk_name_en">{{ _('Name (English)') }} *</label>
+          <input class="form-control" id="pk_name_en" name="name_en" maxlength="120" required value="{{ values.name_en or '' }}">
+        </div>
+        <div>
+          <label class="cx-label" for="pk_name_ar">{{ _('Name (Arabic)') }}</label>
+          <input class="form-control" id="pk_name_ar" name="name_ar" maxlength="120" dir="rtl" value="{{ values.name_ar or '' }}">
+        </div>
+        <div>
+          <label class="cx-label" for="pk_desc">{{ _('Description') }}</label>
+          <textarea class="form-control" id="pk_desc" name="description" rows="1">{{ values.description or '' }}</textarea>
+        </div>
+        <div class="d-flex align-items-end">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="pk_active" name="is_active" value="1"
+                   {{ 'checked' if values.is_active is not defined or values.is_active }}>
+            <label class="form-check-label" for="pk_active">{{ _('Offered on the user pages') }}</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% include 'access/_matrix.html' %}
+    <div class="d-flex justify-content-end gap-2 mb-4">
+      <a class="btn btn-outline-secondary" href="{{ url_for('access.admin_packages') }}">{{ _('Cancel') }}</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{ _('Save package') }}</button>
+    </div>
+  </form>
+</div>
+<script nonce="{{ csp_nonce }}" src="{{ static_v('js/access_matrix.js') }}"></script>
+{% endblock %}

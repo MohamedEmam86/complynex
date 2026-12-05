@@ -41,7 +41,7 @@ HIGH_RISK_COUNTRIES = E.FALLBACK_HIGH_RISK
 
 _TX_COLS = ("id, transaction_reference, customer_id, transaction_date, transaction_type, amount, currency, "
             "counterparty_name, counterparty_account, counterparty_country, pep_involvement, pep_name, "
-            "sanctions_hit, sanctions_list, alert_raised, created_at")
+            "sanctions_hit, sanctions_list, alert_raised, created_at, attributes, sector_profile")
 
 
 def get_active_rules(db):

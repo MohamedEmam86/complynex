@@ -95,7 +95,7 @@ def load_transactions(db, date_from=None, date_to=None, lookback_days=0, max_row
     where, args = _range(date_from, date_to, lookback_days)
     sql = ("SELECT id, transaction_reference, customer_id, transaction_date, transaction_type, amount, currency, "
            "counterparty_name, counterparty_account, counterparty_country, pep_involvement, pep_name, "
-           "sanctions_hit, sanctions_list, alert_raised, created_at FROM transactions")
+           "sanctions_hit, sanctions_list, alert_raised, created_at, attributes, sector_profile FROM transactions")
     if where:
         sql += " WHERE " + " AND ".join(where)
     return [dict(r) for r in db.execute(sql, args).fetchall()]

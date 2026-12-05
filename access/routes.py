@@ -90,12 +90,26 @@ def _blank_user(role='employee'):
     return u
 
 
-def matrix_context(user=None):
+def _packages_for_matrix(lang):
+    from . import packages as P
+    try:
+        P.install_presets(actor_id=getattr(current_user, 'id', None))
+    except Exception:
+        pass
+    return [{'id': p['id'], 'label': P.label(p, lang), 'features': p['features']}
+            for p in P.all_packages(active_only=True)]
+
+
+def matrix_context(user=None, preset=None):
     """Everything the matrix partial needs for one user (None: the add-user page, which starts from what a
     new employee gets — the employee portal with its items — and is then ticked by the administrator)."""
     from models.user import User
     lang = _lang()
-    if user is not None:
+    if preset is not None:
+        # package editor: the ticks are the package's (mode, features), not a user's
+        mode, feats = preset
+        access = S.compute(_blank_user(), mode=mode, explicit={k: (k in feats) for k in R.FEATURES})
+    elif user is not None:
         access = S.compute(user)
     else:
         access = S.compute(_blank_user(), mode='portal', explicit={k: f.module.surface in ('portal', 'shell')
@@ -129,6 +143,8 @@ def matrix_context(user=None):
             'cx_unrestricted': bool(user is not None and S.is_unrestricted(user)),
             'cx_history': S.history(user.id, limit=15) if user is not None else [],
             'cx_feature_labels': {k: f.label(lang) for k, f in R.FEATURES.items()},
+            'cx_packages': [] if preset is not None else _packages_for_matrix(lang),
+            'cx_package_mode': preset is not None,
             'cx_total': sum(len(m['features']) for a in areas for m in a['modules'])}
 
 
@@ -216,6 +232,97 @@ def admin_preview(user_id):
     return jsonify({'mode': mode, 'home': homes.get(S.home_endpoint(access)), 'modules': mods,
                     'pages': len(pages), 'pages_total': len(R.ENDPOINT_FEATURE),
                     'unrestricted': access.unrestricted})
+
+
+# ------------------------------------------------------------------ access packages
+def _package_form():
+    mode, granted, cms = S.form_to_access(request.form)
+    return {'name_en': request.form.get('name_en'), 'name_ar': request.form.get('name_ar'),
+            'description': request.form.get('description'), 'mode': mode, 'cms_level': cms,
+            'features': granted, 'is_active': request.form.get('is_active') == '1'}
+
+
+def _package_page(pkg, form_values=None):
+    from . import packages as P
+    mode = (form_values or pkg or {}).get('mode') or 'cms'
+    feats = set((form_values or pkg or {}).get('features') or ())
+    ctx = matrix_context(None, preset=(mode if mode in R.MODES else 'cms', feats))
+    return render_template('access/package_edit.html', pkg=pkg, values=form_values or pkg or {},
+                           cms_level=(form_values or pkg or {}).get('cms_level') or 'view', **ctx)
+
+
+@bp.route('/admin/access/packages')
+@_editor
+def admin_packages():
+    from . import packages as P
+    P.install_presets(actor_id=current_user.id)
+    lang = _lang()
+    rows = P.all_packages()
+    for r in rows:
+        r['label'] = P.label(r, lang)
+        mods = []
+        for k in r['features']:
+            m = R.FEATURES[k].module
+            if m.label(lang) not in mods:
+                mods.append(m.label(lang))
+        r['modules'] = mods
+    return render_template('access/packages.html', packages=rows)
+
+
+@bp.route('/admin/access/packages/new', methods=['GET', 'POST'])
+@_editor
+def admin_package_new():
+    from . import packages as P
+    if request.method == 'POST':
+        data = _package_form()
+        try:
+            pid = P.save(data, actor_id=current_user.id)
+        except P.PackageError as e:
+            flash(_('Give the package a name.') if str(e) == 'name' else _('Tick at least one feature.'), 'danger')
+            return _package_page(None, data)
+        flash(_('Package saved.'), 'success')
+        return redirect(url_for('access.admin_package_edit', package_id=pid))
+    return _package_page(None)
+
+
+@bp.route('/admin/access/packages/<int:package_id>', methods=['GET', 'POST'])
+@_editor
+def admin_package_edit(package_id):
+    from . import packages as P
+    pkg = P.get(package_id)
+    if not pkg:
+        abort(404)
+    if request.method == 'POST':
+        data = _package_form()
+        try:
+            P.save(data, actor_id=current_user.id, package_id=package_id)
+        except P.PackageError as e:
+            flash(_('Give the package a name.') if str(e) == 'name' else _('Tick at least one feature.'), 'danger')
+            return _package_page(pkg, data)
+        flash(_('Package saved. Users it was applied to keep their access until you apply it again.'), 'success')
+        return redirect(url_for('access.admin_package_edit', package_id=package_id))
+    return _package_page(pkg)
+
+
+@bp.route('/admin/access/packages/<int:package_id>/delete', methods=['POST'])
+@_editor
+def admin_package_delete(package_id):
+    from . import packages as P
+    if P.delete(package_id, actor_id=current_user.id):
+        flash(_('Package deleted. Users keep the access they were given.'), 'success')
+    return redirect(url_for('access.admin_packages'))
+
+
+@bp.route('/admin/access/packages/<int:package_id>/grants')
+@_editor
+def admin_package_grants(package_id):
+    """A package as data — the matrix ticks these boxes (add-user and edit-user pages)."""
+    from . import packages as P
+    pkg = P.get(package_id)
+    if not pkg:
+        abort(404)
+    return jsonify({'mode': pkg['mode'], 'features': pkg['features'], 'cms_level': pkg['cms_level'],
+                    'name': P.label(pkg, _lang())})
 
 
 @bp.route('/admin/access/audit')

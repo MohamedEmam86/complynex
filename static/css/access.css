@@ -167,3 +167,29 @@
 /* co-brand logo of a client site (client_sites), on a light pill so any logo reads on the dark bar */
 .cx-ws-cobrand { display: flex; align-items: center; background: #fff; border-radius: 8px; padding: 3px 8px; margin-inline-start: .75rem; }
 .cx-ws-cobrand img { max-height: 34px; max-width: 140px; object-fit: contain; display: block; }
+
+/* ---------------------------------------------------------------- access packages */
+.cx-pkg { border: 1.5px dashed #b9d4f6; background: linear-gradient(135deg, #f4f9ff, #fff); border-radius: 12px;
+  padding: .85rem 1rem; margin-bottom: 1rem; }
+.cx-pkg__head { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
+.cx-pkg__icon { font-size: 1.5rem; color: var(--cx-accent); }
+.cx-pkg__row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.cx-pkg__row select { flex: 1 1 260px; max-width: 460px; }
+.cx-pkg__done { margin-top: .5rem; color: var(--cx-ok); font-weight: 600; animation: cx-pop .35s ease-out; }
+@keyframes cx-pop { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cx-pkg__done { animation: none; } }
+
+.cx-pkgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.cx-pkgcard { background: var(--cx-card); border: 1px solid var(--cx-line); border-radius: var(--cx-radius);
+  box-shadow: var(--cx-shadow); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .5rem;
+  transition: transform .15s, box-shadow .15s; }
+.cx-pkgcard:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(16, 24, 40, .10); }
+@media (prefers-reduced-motion: reduce) { .cx-pkgcard, .cx-pkgcard:hover { transition: none; transform: none; } }
+.cx-pkgcard__title { font-weight: 700; font-size: 1.05rem; margin: 0; display: flex; gap: .5rem; align-items: center; }
+.cx-pkgcard__title .bi { color: var(--cx-accent); }
+.cx-pkgcard__desc { color: var(--cx-muted); font-size: .88rem; margin: 0; }
+.cx-pkgcard__mods { display: flex; flex-wrap: wrap; gap: .3rem; }
+.cx-pkgcard__foot { margin-top: auto; display: flex; gap: .4rem; align-items: center; justify-content: space-between; }
+.cx-pkgcard.is-off { opacity: .6; }
+.cx-pkgform { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .75rem 1rem; }
+.cx-pkgform textarea { field-sizing: content; min-height: 2.5rem; }

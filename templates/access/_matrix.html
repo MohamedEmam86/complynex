@@ -5,7 +5,9 @@
    the form, and "copy from user" ticks the boxes in the page instead of saving. #}
 <section class="cx-acc" id="access" data-cx-matrix
          data-preview-url="{{ url_for('access.admin_preview', user_id=cx_user.id) if cx_user else url_for('access.admin_preview_new') }}"
-         {% if not cx_user %}data-copy-url="{{ url_for('access.admin_grants', user_id=0) }}"{% endif %}>
+         {% if not cx_user %}data-copy-url="{{ url_for('access.admin_grants', user_id=0) }}"{% endif %}
+         {% if cx_packages is defined and cx_packages %}data-pkg-url="{{ url_for('access.admin_package_grants', package_id=0) }}"{% endif %}
+         {% if cx_package_mode is defined and cx_package_mode %}data-package-mode="1"{% endif %}>
   <header class="cx-acc__head">
     <div>
       <h2 class="cx-acc__title"><i class="bi bi-key" aria-hidden="true"></i> {{ _('Access & permissions') }}</h2>
@@ -28,6 +30,36 @@
     {{ _('This account is the platform superadmin: it is unrestricted and has every module and feature.') }}</div>
   {% else %}
 
+  {# access packages (access/packages.py): apply a ready set of modules in one step, then tick extras by hand #}
+  {% if not (cx_package_mode is defined and cx_package_mode) and not cx_self_locked %}
+  <div class="cx-pkg" data-cx-pkg>
+    <div class="cx-pkg__head">
+      <i class="bi bi-boxes cx-pkg__icon" aria-hidden="true"></i>
+      <div>
+        <div class="cx-label mb-0">{{ _('Access package') }}</div>
+        <div class="small text-muted">{{ _('Pick a package to tick its modules in one step, then add any extra service by hand. Nothing is saved until you save the user.') }}</div>
+      </div>
+      {% if current_user.is_authenticated and current_user.role in ('admin', 'superadmin') %}
+      <a class="btn btn-sm btn-link ms-auto" href="{{ url_for('access.admin_packages') }}"><i class="bi bi-gear" aria-hidden="true"></i> {{ _('Manage packages') }}</a>
+      {% endif %}
+    </div>
+    {% if cx_packages is defined and cx_packages %}
+    <div class="cx-pkg__row">
+      <select class="form-select form-select-sm" data-cx-pkg-src aria-label="{{ _('Access package') }}">
+        <option value="">{{ _('Choose a package…') }}</option>
+        {% for p in cx_packages %}<option value="{{ p.id }}">{{ p.label }} ({{ p.features|length }})</option>{% endfor %}
+      </select>
+      <button type="button" class="btn btn-sm btn-primary" data-cx-act="pkg-replace"><i class="bi bi-check2-square" aria-hidden="true"></i> {{ _('Apply package') }}</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-cx-act="pkg-add"><i class="bi bi-plus-square" aria-hidden="true"></i> {{ _('Add to current access') }}</button>
+    </div>
+    <div class="cx-pkg__done small" data-cx-pkg-done data-applied="{{ _('Package applied — check the ticks, then save.') }}" data-added="{{ _('Features added:') }}" hidden></div>
+    {% else %}
+    <div class="small text-muted">{{ _('No package yet.') }}
+      {% if current_user.is_authenticated and current_user.role in ('admin', 'superadmin') %}<a href="{{ url_for('access.admin_package_new') }}">{{ _('Create the first package') }}</a>{% endif %}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <fieldset class="cx-modes">
     <legend class="cx-label">{{ _('Where does this user work?') }}</legend>
     {% set _m = cx_access.mode %}
@@ -38,8 +70,9 @@
         <span class="cx-mode__title">{{ _('CMS back-office') }}</span>
         <span class="cx-mode__desc">{{ _('Compliance staff: the CMS dashboard and menu, limited to the ticked modules.') }}</span>
         <select class="form-select form-select-sm cx-mode__extra" name="cx_cms_level" {{ _dis }} aria-label="{{ _('CMS access level') }}">
-          <option value="view" {{ 'selected' if not cx_user or cx_user.cms_access_level != 'edit' }}>{{ _('General CMS pages: view only') }}</option>
-          <option value="edit" {{ 'selected' if cx_user and cx_user.cms_access_level == 'edit' }}>{{ _('General CMS pages: view & edit') }}</option>
+          {% set _lvl = cms_level if (cx_package_mode is defined and cx_package_mode and cms_level is defined) else (cx_user.cms_access_level if cx_user else 'view') %}
+          <option value="view" {{ 'selected' if _lvl != 'edit' }}>{{ _('General CMS pages: view only') }}</option>
+          <option value="edit" {{ 'selected' if _lvl == 'edit' }}>{{ _('General CMS pages: view & edit') }}</option>
         </select>
       </span>
     </label>
@@ -63,6 +96,7 @@
 
   {# daily screening limit (screening/limits.py): every screening module together; the default is set on the
      Screening limits page #}
+  {% if not (cx_package_mode is defined and cx_package_mode) %}
   <div class="cx-limit mb-3">
     <label class="cx-label" for="cx_daily_limit">{{ _('Daily screening limit') }}</label>
     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -74,6 +108,8 @@
         {% if cx_limit_default is defined %}{{ _('Default now') }}: <strong>{{ cx_limit_default or _('unlimited') }}</strong>.{% endif %}</span>
     </div>
   </div>
+
+  {% endif %}
 
   <div class="cx-toolbar">
     <div class="cx-search">
@@ -87,6 +123,7 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" data-cx-act="all">{{ _('Tick all') }}</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-cx-act="none">{{ _('Clear all') }}</button>
     </div>
+    {% if not (cx_package_mode is defined and cx_package_mode) %}
     <div class="cx-copy">
       {% if cx_user %}
       <select class="form-select form-select-sm" name="source_user_id" form="cxCopyForm" aria-label="{{ _('Copy access from user') }}" required>
@@ -103,6 +140,7 @@
       <button type="button" class="btn btn-sm btn-outline-primary" data-cx-act="copy"><i class="bi bi-files" aria-hidden="true"></i> {{ _('Copy') }}</button>
       {% endif %}
     </div>
+    {% endif %}
   </div>
 
   <div class="cx-layout">
@@ -157,8 +195,10 @@
       </dl>
       <ul class="cx-preview__mods" data-cx-pv-mods></ul>
       <p class="cx-preview__none" data-cx-pv-none hidden>{{ _('Nothing is ticked: the user will only see an empty workspace.') }}</p>
+      {% if not (cx_package_mode is defined and cx_package_mode) %}
       <label class="cx-label mt-3" for="cx_note">{{ _('Reason for the change (kept in the change log)') }}</label>
       <input class="form-control form-control-sm" id="cx_note" name="cx_note" maxlength="300">
+      {% endif %}
     </aside>
   </div>
 

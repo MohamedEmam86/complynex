@@ -26,6 +26,19 @@
         <div class="card-body">
           <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if profiles %}
+            <div class="mb-3">
+              <label class="form-label fw-bold" for="tm_profile">{{ _('Activity (sector template)') }}</label>
+              <select class="form-select" id="tm_profile" name="profile" data-tm-profile>
+                <option value="">{{ _('General (no sector fields)') }}</option>
+                {% for p in profiles %}
+                <option value="{{ p.code }}" {{ 'selected' if selected == p.code }}
+                        data-template="{{ url_for('aml.download_tx_template', profile=p.code) }}">{{ p.name_ar if (get_locale()|string)[:2] == 'ar' else p.name_en }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">{{ _('Choose the activity to read its extra columns (for example the custody fields) and run its scenarios. Download its template first.') }}</div>
+            </div>
+            {% endif %}
             <div class="mb-4">
               <label class="form-label fw-bold">{{ _('Select CSV or Excel File *') }}</label>
               <input type="file" name="file" class="form-control" accept=".csv,.xlsx,.xls" required>
@@ -44,6 +57,24 @@
       </div>
     </div>
     <div class="col-md-5">
+      {% if profiles %}
+      <div class="card shadow-sm mb-3">
+        <div class="card-header"><strong><i class="bi bi-diagram-3"></i> {{ _('Sector templates') }}</strong></div>
+        <div class="card-body small">
+          {% for p in profiles %}
+          <details class="mb-2" {{ 'open' if selected == p.code }}>
+            <summary class="fw-semibold">{{ p.name_ar if (get_locale()|string)[:2] == 'ar' else p.name_en }}
+              <a class="ms-2" href="{{ url_for('aml.download_tx_template', profile=p.code) }}"><i class="bi bi-download"></i> {{ _('Template') }}</a></summary>
+            <p class="text-muted mb-1">{{ p.description_ar if (get_locale()|string)[:2] == 'ar' else p.description_en }}</p>
+            <div class="mb-1"><strong>{{ _('Transaction types') }}:</strong>
+              {% for code, lbl in p.tx_types.items() %}<span class="badge text-bg-light border me-1" title="{{ lbl[1] if (get_locale()|string)[:2] == 'ar' else lbl[0] }}">{{ code }}</span>{% endfor %}</div>
+            <div><strong>{{ _('Extra columns') }}:</strong>
+              {% for f in p.fields %}<code class="me-1" title="{{ f.label_ar if (get_locale()|string)[:2] == 'ar' else f.label_en }}">{{ f.key }}</code>{% endfor %}</div>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
       <div class="card shadow-sm">
         <div class="card-header"><strong><i class="fas fa-book"></i> {{ _('Format Guide') }}</strong></div>
         <div class="card-body small">
@@ -68,6 +99,10 @@
 
   {% else %}
   <!-- Results -->
+  {% if results.profile %}
+  <div class="alert alert-info py-2"><i class="bi bi-diagram-3"></i> {{ _('Sector template') }}: <strong>{{ results.profile }}</strong>
+    — {{ _('extra columns read') }}: {{ results.profile_fields }}</div>
+  {% endif %}
   <div class="row g-3 mb-4">
     <div class="col-md-3"><div class="card text-center border-success"><div class="card-body"><h2 class="text-success">{{ results.added }}</h2><p class="mb-0">{{ _('Imported') }}</p></div></div></div>
     <div class="col-md-3"><div class="card text-center border-warning"><div class="card-body"><h2 class="text-warning">{{ results.skipped }}</h2><p class="mb-0">{{ _('Skipped') }}</p></div></div></div>

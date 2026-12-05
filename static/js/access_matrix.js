@@ -104,6 +104,10 @@
     var act = e.target.closest('[data-cx-act]');
     if (!act) { return; }
     if (act.dataset.cxAct === 'copy') { copyFrom(); return; }
+    if (act.dataset.cxAct === 'pkg-replace' || act.dataset.cxAct === 'pkg-add') {
+      applyPackage(act.dataset.cxAct === 'pkg-add');
+      return;
+    }
     var visible = modules().filter(function (m) { return !m.hidden; });
     if (act.dataset.cxAct === 'expand') { visible.forEach(function (m) { setOpen(m, true); }); }
     if (act.dataset.cxAct === 'collapse') { visible.forEach(function (m) { setOpen(m, false); }); }
@@ -199,6 +203,41 @@
         var want = {};
         d.features.forEach(function (k) { want[k] = true; });
         boxes.forEach(function (b) { if (!b.dataset.locked) { b.checked = !!want[b.value]; } });
+        applyMode();
+      })
+      .catch(function () { /* nothing ticked on failure */ });
+  }
+
+  // access package: tick its features here (replace or add to what is ticked); saved with the user's form
+  function applyPackage(addOnly) {
+    var sel = root.querySelector('[data-cx-pkg-src]');
+    if (!sel || !sel.value || !root.dataset.pkgUrl) { return; }
+    var url = root.dataset.pkgUrl.replace(/\/0\/grants$/, '/' + encodeURIComponent(sel.value) + '/grants');
+    fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) { return; }
+        if (!addOnly) {
+          var m = root.querySelector('input[name="cx_mode"][value="' + d.mode + '"]');
+          if (m) { m.checked = true; }
+          var lvl = root.querySelector('select[name="cx_cms_level"]');
+          if (lvl && d.cms_level) { lvl.value = d.cms_level === 'edit' ? 'edit' : 'view'; }
+        }
+        var want = {};
+        d.features.forEach(function (k) { want[k] = true; });
+        var n = 0;
+        boxes.forEach(function (b) {
+          if (b.dataset.locked) { return; }
+          if (want[b.value]) { if (!b.checked) { n++; } b.checked = true; }
+          else if (!addOnly) { b.checked = false; }
+        });
+        var note = root.querySelector('#cx_note');
+        if (note && !note.value) { note.value = 'package: ' + d.name; }
+        var done = root.querySelector('[data-cx-pkg-done]');
+        if (done) {
+          done.textContent = (addOnly ? (done.dataset.added || '+') + ' ' + n : (done.dataset.applied || '✓')) + ' — ' + d.name;
+          done.hidden = false;
+        }
         applyMode();
       })
       .catch(function () { /* nothing ticked on failure */ });

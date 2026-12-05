@@ -48305,3 +48305,93 @@ msgstr "الرابط الجديد بيتعمل بس لحسابات الشركة 
 
 msgid "he already signed in: ask the consultant for a new link"
 msgstr "هو دخل قبل كده: اطلب رابط جديد من الاستشاري"
+
+msgid "Access package"
+msgstr "باقة الصلاحيات"
+
+msgid "Pick a package to tick its modules in one step, then add any extra service by hand. Nothing is saved until you save the user."
+msgstr "اختار باقة عشان تتعلّم موديولاتها مرة واحدة، وبعدين ضيف أي خدمة زيادة بإيدك. مفيش حاجة بتتحفظ غير لما تحفظ المستخدم."
+
+msgid "Manage packages"
+msgstr "إدارة الباقات"
+
+msgid "Choose a package…"
+msgstr "اختار باقة…"
+
+msgid "Apply package"
+msgstr "تطبيق الباقة"
+
+msgid "Add to current access"
+msgstr "إضافة للصلاحيات الحالية"
+
+msgid "Package applied — check the ticks, then save."
+msgstr "اتطبقت الباقة — راجع العلامات وبعدين احفظ."
+
+msgid "Features added:"
+msgstr "خصائص اتضافت:"
+
+msgid "No package yet."
+msgstr "لسه مفيش باقات."
+
+msgid "Create the first package"
+msgstr "اعمل أول باقة"
+
+msgid "Access packages"
+msgstr "باقات الصلاحيات"
+
+msgid "Ready sets of modules for a type of user (for example a custodian or an insurer). Apply one on the user page, then tick any extra service by hand."
+msgstr "مجموعات جاهزة من الموديولات لكل نوع مستخدم (زي أمين الحفظ أو شركة التأمين). طبّق الباقة من صفحة المستخدم، وبعدين علّم على أي خدمة زيادة بإيدك."
+
+msgid "New package"
+msgstr "باقة جديدة"
+
+msgid "Delete this package? Users keep the access they were given."
+msgstr "تمسح الباقة دي؟ المستخدمين هيفضلوا بنفس الصلاحيات اللي اتدّتلهم."
+
+msgid "Created from a template. It is yours now: edit it freely."
+msgstr "اتعملت من نموذج جاهز، وبقت بتاعتك: عدّلها براحتك."
+
+msgid "Offered on the user pages"
+msgstr "تظهر في صفحات المستخدمين"
+
+msgid "Save package"
+msgstr "حفظ الباقة"
+
+msgid "Give the package a name."
+msgstr "اكتب اسم للباقة."
+
+msgid "Tick at least one feature."
+msgstr "علّم على خاصية واحدة على الأقل."
+
+msgid "Package saved."
+msgstr "اتحفظت الباقة."
+
+msgid "Package saved. Users it was applied to keep their access until you apply it again."
+msgstr "اتحفظت الباقة. المستخدمين اللي اتطبقت عليهم قبل كده بيفضلوا بصلاحياتهم لحد ما تطبقها عليهم تاني."
+
+msgid "Package deleted. Users keep the access they were given."
+msgstr "اتمسحت الباقة. المستخدمين بيفضلوا بنفس صلاحياتهم."
+
+msgid "Activity (sector template)"
+msgstr "النشاط (قالب القطاع)"
+
+msgid "General (no sector fields)"
+msgstr "عام (من غير خانات القطاع)"
+
+msgid "Choose the activity to read its extra columns (for example the custody fields) and run its scenarios. Download its template first."
+msgstr "اختار النشاط عشان السيستم يقرا الأعمدة الإضافية بتاعته (زي خانات الحفظ) ويشغّل السيناريوهات الخاصة بيه. نزّل القالب بتاعه الأول."
+
+msgid "Sector templates"
+msgstr "قوالب القطاعات"
+
+msgid "Transaction types"
+msgstr "أنواع العمليات"
+
+msgid "Extra columns"
+msgstr "الأعمدة الإضافية"
+
+msgid "Sector template"
+msgstr "قالب القطاع"
+
+msgid "extra columns read"
+msgstr "أعمدة إضافية اتقرت"
